@@ -72,7 +72,7 @@ ol.lb li.me .r{color:var(--deep)}
 <div class="screen on" id="sName">
   <div class="faces"><img class="m" src="assets/massi.png" alt="Massi"><span>VS</span><img class="c" src="assets/clochard.png" alt="Clochard"></div>
   <h1>Massi Run</h1>
-  <p class="sub">Il dottore è in fuga per la città. Scappa dal clochard, raccogli i soldi e arriva alla laurea.</p>
+  <p class="sub">Il dottore è in fuga per la città. Scappa da Jacky il clochard, raccogli i soldi e arriva alla laurea.</p>
   <input id="name" maxlength="16" placeholder="Il tuo nome" autocomplete="off">
   <button class="btn" id="bStart">Gioca</button>
   <div class="how"><div>← → cambia corsia</div><div>↑ salta</div><div>↓ scivola</div></div>
@@ -122,7 +122,7 @@ const LB = {
 const LX = 1.8;                 // distanza tra corsie
 const SPAWN_Z = -120;           // dove nascono gli oggetti
 const MILES = [
-  [500,  'Il clochard ti ha visto!', 0],
+  [500,  'Jacky ti ha visto!', 0],
   [1000, 'Fuga in centro', 1],
   [2000, 'Notte prima della sessione', 2],
   [3500, 'Discussione della tesi', 3],
@@ -164,6 +164,7 @@ addEventListener('resize', resize); resize();
 // luci
 const hemi = new THREE.HemisphereLight(0xffd9c0, THEMES[0].amb, 1.4); scene.add(hemi);
 const sunLight = new THREE.DirectionalLight(THEMES[0].light, 2.2); sunLight.position.set(-6, 12, -10); scene.add(sunLight);
+const fillLight = new THREE.DirectionalLight(0xfff0e8, 0.9); fillLight.position.set(2, 6, 10); scene.add(fillLight);
 
 /* ================= Utility materiali e texture ================= */
 const MATS = {};
@@ -466,7 +467,7 @@ function laurel(){
   for(let i=0;i<16;i++){ const a = i/16*Math.PI*2; const lf = mesh(G.sph, mat(i%2?0x4fb85a:0x3a8f45), 0.11, 0.04, 0.06, Math.cos(a)*0.49, 0.02, Math.sin(a)*0.49); lf.rotation.y = -a; lf.rotation.x = 0.5; g.add(lf); }
   g.add(mesh(G.sph, mat(0xd8343a), 0.05, 0.05, 0.05, 0.32, 0.08, -0.35));
   g.add(mesh(G.sph, mat(0xd8343a), 0.05, 0.05, 0.05, -0.36, 0.08, -0.3));
-  g.position.y = 0.26; g.rotation.x = -0.15;
+  g.position.y = 0.36; g.rotation.x = -0.12; g.scale.set(0.92, 1, 1);
   return g;
 }
 function capModel(){
@@ -477,20 +478,159 @@ function capModel(){
   g.add(mesh(G.sph, mat(0xffcf3a), 0.07, 0.07, 0.07, 0, 0.17, 0));
   return g;
 }
+/* ===== Teste scolpite: Massi e Jacky ===== */
+const gauss = d => Math.exp(-d*d);
+const HEADS = {
+  massi: {sx:0.40, sy:0.5, sz:0.43, jaw:0.42, chin:0.10, cheek:0.04, nose:0.42, noseW:0.11, noseY:-0.1, brow:0.05, dbl:0,
+          skin:0xf3c7a4, blush:0xf09a8a, stubble:null, hair:0x34200f, eyes:0x4a2a16, lidUp:1.3, lidDn:-0.8, browArch:0.06, browT:0.024, smile:true},
+  jacky: {sx:0.44, sy:0.48, sz:0.44, jaw:0.22, chin:0.06, cheek:0.06, nose:0.38, noseW:0.13, noseY:-0.08, brow:0.04, dbl:0.06,
+          skin:0xf0c2a0, blush:0xe89a8a, stubble:0x7a5a48, hair:0x3a2618, eyes:0x4a2c18, lidUp:0.95, lidDn:-1.2, browArch:0.0, browT:0.02, smile:false}
+};
+function headDeform(p){
+  return (x, y, z) => {
+    const front = Math.max(0, -z);
+    let X = x, Y = y, Z = z;
+    if(Y < 0){ const t = -Y; X *= 1 - p.jaw*t*t; Z *= 1 - 0.12*t*t; }
+    Z -= p.chin * gauss((Y + 0.8)/0.2) * gauss(X/0.38) * front;
+    if(p.dbl) Y -= p.dbl * gauss((Y + 0.85)/0.15) * gauss(X/0.5) * front;   // doppio mento
+    X *= 1 + p.cheek * gauss((Y + 0.05)/0.25) * front;
+    Z -= p.nose * gauss(X/p.noseW) * gauss((Y - p.noseY)/0.24) * Math.pow(front, 5);
+    Z -= p.nose*0.5 * gauss(X/(p.noseW*0.9)) * gauss((Y + 0.28)/0.06) * Math.pow(front, 6); // punta
+    Z -= p.brow * gauss((Y - 0.3)/0.1) * gauss(X/0.55) * front;
+    Z += 0.06 * gauss((Y - 0.13)/0.1) * gauss((Math.abs(X) - 0.36)/0.13) * front;      // orbite
+    Z -= 0.03 * gauss((Y + 0.48)/0.08) * gauss(X/0.25) * front;                        // labbra
+    if(Z > 0) Z *= 0.9;
+    return [X*p.sx, Y*p.sy, Z*p.sz];
+  };
+}
+const TORUS_CURL = new THREE.TorusGeometry(0.036, 0.017, 5, 9);
+function tube(pts, r, m){ const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))); return new THREE.Mesh(new THREE.TubeGeometry(c, 16, r, 6, false), m); }
+function detailedHead(style){
+  const p = HEADS[style], D = headDeform(p), g = new THREE.Group();
+  const P = (ux, uy, out=0) => { const uz = -Math.sqrt(Math.max(0, 1 - ux*ux - uy*uy)); const [x,y,z] = D(ux, uy, uz); return [x, y, z - out]; };
+  // pelle con colori per vertice (guance, barba incolta, ombre)
+  const geo = new THREE.SphereGeometry(1, 56, 40), pos = geo.attributes.position, cols = [];
+  const cS = new THREE.Color(p.skin), cB = new THREE.Color(p.blush), cSt = p.stubble ? new THREE.Color(p.stubble) : null, cSh = new THREE.Color(p.skin).multiplyScalar(0.78), c = new THREE.Color();
+  for(let i=0;i<pos.count;i++){
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), front = Math.max(0, -z);
+    c.copy(cS);
+    c.lerp(cB, 0.35 * gauss((Math.abs(x) - 0.5)/0.18) * gauss((y + 0.12)/0.15) * front);
+    c.lerp(cSh, 0.5 * gauss(x/0.12) * gauss((y + 0.34)/0.05) * front);               // ombra sotto il naso
+    if(cSt){ const m = (y < -0.25 ? 1 : gauss((y + 0.25)/0.08)) * (front > 0.15 || y < -0.5 ? 1 : 0.3) * (1 - gauss(x/0.12)*gauss((y+0.3)/0.08)*0.5); c.lerp(cSt, 0.45*m); }
+    const [X,Y,Z] = D(x, y, z); pos.setXYZ(i, X, Y, Z); cols.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
+  const skinMat = new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.72});
+  g.add(new THREE.Mesh(geo, skinMat));
+  const skinFlat = new THREE.MeshStandardMaterial({color:p.skin, roughness:0.72});
+  // collo
+  g.add(mesh(G.cyl, skinFlat, 0.26, 0.3, 0.26, 0, -0.5, 0.03));
+  // orecchie
+  for(const s of [-1,1]){
+    const e = new THREE.Group(); e.position.set(s*p.sx*0.98, 0.02, 0.04); g.add(e);
+    e.add(mesh(G.sph, skinFlat, 0.035, 0.1, 0.065));
+    e.add(mesh(G.sph, smooth(new THREE.Color(p.skin).multiplyScalar(0.8).getHex()), 0.02, 0.06, 0.04, s*0.012, 0, -0.005));
+  }
+  // occhi
+  const white = new THREE.MeshStandardMaterial({color:0xfbf8f4, roughness:0.3}), irisM = new THREE.MeshStandardMaterial({color:p.eyes, roughness:0.4}), black = basic(0x0a0505), lidM = skinFlat;
+  for(const s of [-1,1]){
+    const [ex, ey, ez] = P(s*0.35, 0.13); const r = 0.062;
+    const eye = new THREE.Group(); eye.position.set(ex, ey, ez + r*0.15); g.add(eye);
+    eye.add(mesh(G.sph, white, r, r*0.9, r*0.8));
+    const iris = mesh(G.circle, irisM, r*0.6, r*0.6, 1, 0, -0.002, -r*0.8 - 0.002); iris.rotation.y = Math.PI; eye.add(iris);
+    const pup = mesh(G.circle, black, r*0.28, r*0.28, 1, 0, -0.002, -r*0.8 - 0.004); pup.rotation.y = Math.PI; eye.add(pup);
+    const hl = mesh(G.circle, basic(0xffffff), r*0.1, r*0.1, 1, s*0.008, r*0.15, -r*0.8 - 0.006); hl.rotation.y = Math.PI; eye.add(hl);
+    const up = new THREE.Mesh(new THREE.SphereGeometry(r*1.12, 16, 8, 0, Math.PI*2, 0, Math.PI/2), lidM); up.scale.set(1, 0.95, 0.85); up.rotation.x = p.lidUp; eye.add(up);
+    const dn = new THREE.Mesh(new THREE.SphereGeometry(r*1.1, 16, 8, 0, Math.PI*2, Math.PI/2, Math.PI/2), lidM); dn.scale.set(1, 0.95, 0.85); dn.rotation.x = p.lidDn; eye.add(dn);
+    // ciglia superiori
+    eye.add(tube([[-r*0.95, r*0.25, -r*0.55],[0, r*0.5 - (1 - p.lidUp)*r*0.5, -r*0.92],[r*0.95, r*0.25, -r*0.55]], 0.006, smooth(0x1a0f08)));
+    // sopracciglia
+    const b = [P(s*0.17, 0.33, 0.012), P(s*0.36, 0.37 + p.browArch, 0.012), P(s*0.55, 0.31, 0.01)];
+    if(style === 'jacky'){ b[0][1] += 0.015; }
+    g.add(tube(b, p.browT, mat(p.hair)));
+  }
+  // narici
+  for(const s of [-1,1]){ const [nx,ny,nz] = P(s*0.08, -0.3, -0.01); g.add(mesh(G.sph, smooth(0x5a2a20), 0.015, 0.01, 0.012, nx, ny, nz)); }
+  // bocca
+  const lipM = smooth(style === 'massi' ? 0xc4706a : 0xb06a60);
+  if(p.smile){
+    const mouth = new THREE.Group(); const [mx,my,mz] = P(0, -0.47, -0.012); mouth.position.set(mx, my, mz); mouth.scale.setScalar(1.3); g.add(mouth);
+    const shp = new THREE.Shape(); shp.moveTo(-0.1, 0.012); shp.quadraticCurveTo(0, 0.03, 0.1, 0.012); shp.quadraticCurveTo(0, -0.085, -0.1, 0.012);
+    const m1 = new THREE.Mesh(new THREE.ShapeGeometry(shp, 10), basic(0x3a0f12)); m1.rotation.y = Math.PI; mouth.add(m1);
+    const t = new THREE.Shape(); t.moveTo(-0.085, 0.01); t.quadraticCurveTo(0, 0.026, 0.085, 0.01); t.lineTo(0.075, -0.012); t.quadraticCurveTo(0, -0.004, -0.075, -0.012);
+    const teeth = new THREE.Mesh(new THREE.ShapeGeometry(t, 10), basic(0xfbf6ee)); teeth.rotation.y = Math.PI; teeth.position.z = -0.002; mouth.add(teeth);
+    mouth.add(tube([[-0.105, 0.014, 0.005],[0, 0.034, -0.004],[0.105, 0.014, 0.005]], 0.011, lipM));
+    mouth.add(tube([[-0.1, 0.01, 0.004],[0, -0.085, -0.01],[0.1, 0.01, 0.004]], 0.012, lipM));
+  } else {
+    g.add(tube([P(-0.17, -0.49, 0.004), P(-0.05, -0.5, 0.008), P(0.08, -0.49, 0.008), P(0.19, -0.46, 0.004)], 0.012, lipM));
+    g.add(tube([P(-0.12, -0.53, 0.004), P(0, -0.55, 0.008), P(0.13, -0.52, 0.004)], 0.014, lipM));
+  }
+  if(style === 'jacky'){ // baffetti sottili
+    g.add(tube([P(-0.2, -0.45, 0.012), P(-0.1, -0.39, 0.02), P(0, -0.38, 0.02), P(0.1, -0.39, 0.02), P(0.2, -0.45, 0.012)], 0.016, mat(p.hair)));
+  }
+  // capelli
+  const hm = new THREE.MeshStandardMaterial({color:p.hair, roughness:0.85, flatShading:true});
+  const hm2 = new THREE.MeshStandardMaterial({color:new THREE.Color(p.hair).multiplyScalar(1.35).getHex(), roughness:0.85, flatShading:true});
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI*2, 0, Math.PI*0.52), hm);
+  cap.scale.set(p.sx*1.06, p.sy*1.0, p.sz*1.06); cap.rotation.x = style === 'massi' ? 0.42 : 0.3; cap.position.y = 0.03; g.add(cap);
+  if(style === 'massi'){
+    // volume pettinato all'insù e all'indietro, ciuffo verso destra
+    for(let i=0;i<26;i++){
+      const ux = -0.75 + (i%9)*0.19 + (Math.random()-.5)*0.08, row = Math.floor(i/9);
+      const lock = mesh(G.sph, i%3 ? hm : hm2, 0.08, 0.06, 0.24, ux*p.sx, p.sy*(0.78 + row*0.06) + Math.random()*0.03, -0.24 + row*0.17);
+      lock.rotation.set(-0.55 - row*0.1, -ux*0.5 + 0.25, ux*0.2); g.add(lock);
+    }
+    for(let i=0;i<6;i++){ const q = mesh(G.sph, i%2 ? hm2 : hm, 0.12, 0.08, 0.17, -0.12 + i*0.06, p.sy*0.98 + Math.sin(i)*0.02, -0.18 + i*0.02); q.rotation.set(-0.8, 0.5, -0.3); g.add(q); }
+    const fr = mesh(G.sph, hm, 0.15, 0.04, 0.09, -0.08, p.sy*0.74, -p.sz*0.82); fr.rotation.set(0.3, 0, 0.45); g.add(fr);
+    for(const s of [-1,1]) g.add(mesh(G.sph, hm, 0.05, 0.16, 0.12, s*p.sx*0.97, 0.12, 0.02));
+    for(let i=0;i<10;i++){ const a = Math.PI*0.2 + i*0.06*Math.PI; const b = mesh(G.sph, hm, 0.09, 0.14, 0.09, Math.cos(a+Math.PI/2)*p.sx*0.9*(i%2?1:-1), 0.05 + Math.random()*0.15, p.sz*0.9); g.add(b); }
+  } else {
+    // ricci folti e disordinati
+    for(let i=0;i<150;i++){
+      const th = Math.random()*Math.PI*2, ph = Math.acos(1 - Math.random()*1.25);
+      let dx = Math.sin(ph)*Math.cos(th), dy = Math.cos(ph), dz = Math.sin(ph)*Math.sin(th);
+      if(dz < -0.45 && dy < 0.62) continue;          // viso libero
+      if(dy < 0.15 && Math.abs(dx) > 0.75 && dz < 0.1) continue; // orecchie libere
+      const rr = 1.06 + Math.random()*0.12;
+      const cmesh = new THREE.Mesh(TORUS_CURL, i%4 ? hm : hm2);
+      cmesh.position.set(dx*p.sx*rr, dy*p.sy*rr + 0.04, dz*p.sz*rr);
+      cmesh.rotation.set(Math.random()*6, Math.random()*6, Math.random()*6);
+      const sc = 1 + Math.random()*0.6; cmesh.scale.setScalar(sc); g.add(cmesh);
+    }
+    // frangetta di ricci sulla fronte
+    for(let i=0;i<14;i++){ const ux = -0.55 + i*0.085, [x,y,z] = P(ux, 0.6 + Math.random()*0.08, 0.04); const cm = new THREE.Mesh(TORUS_CURL, i%2 ? hm : hm2); cm.position.set(x, y, z); cm.rotation.set(Math.random()*6, Math.random()*6, 0); cm.scale.setScalar(1.2); g.add(cm); }
+  }
+  return g;
+}
 function human(o){
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const legs = [], arms = [];
   for(const s of [-1,1]){
     const leg = new THREE.Group(); leg.position.set(s*0.17, 0.95, 0);
-    leg.add(mesh(G.box, mat(o.pants), 0.25, 0.85, 0.28, 0, -0.42, 0));
-    leg.add(mesh(G.box, mat(o.shoes || 0xffffff), 0.28, 0.16, 0.42, 0, -0.88, -0.06));
+    if(o.rags){
+      leg.add(mesh(G.box, mat(o.pants), 0.27, 0.68, 0.3, 0, -0.34, 0));                         // pantaloni troppo corti
+      leg.add(mesh(G.box, mat(s < 0 ? 0x7a6a50 : 0x5a5040), 0.16, 0.16, 0.03, 0, -0.32, -0.16));  // toppa al ginocchio
+      leg.add(mesh(G.cyl, smooth(o.skin), 0.18, 0.16, 0.18, 0, -0.74, 0));                      // caviglia nuda
+      if(s < 0){ leg.add(mesh(G.box, mat(0x5a3a22), 0.3, 0.2, 0.44, 0, -0.88, -0.06)); }        // scarpone marrone
+      else { leg.add(mesh(G.box, mat(0xd8d0b8), 0.28, 0.15, 0.4, 0, -0.88, -0.04)); leg.add(mesh(G.sph, smooth(o.skin), 0.06, 0.05, 0.05, 0.05, -0.86, -0.25)); } // scarpa bucata con l'alluce fuori
+    } else {
+      leg.add(mesh(G.box, mat(o.pants), 0.25, 0.85, 0.28, 0, -0.42, 0));
+      leg.add(mesh(G.box, mat(o.shoes || 0xffffff), 0.28, 0.16, 0.42, 0, -0.88, -0.06));
+    }
     body.add(leg); legs.push(leg);
     const arm = new THREE.Group(); arm.position.set(s*0.47, 1.72, 0);
     arm.add(mesh(G.box, mat(o.suit), 0.2, 0.72, 0.22, 0, -0.34, 0));
     if(o.cuffs) arm.add(mesh(G.box, mat(0xffffff), 0.17, 0.08, 0.19, 0, -0.7, 0));
-    arm.add(mesh(G.sph, smooth(o.skin), 0.12, 0.12, 0.12, 0, -0.78, 0));
+    if(o.rags){
+      for(let k=0;k<4;k++){ const f = mesh(G.cone4, mat(o.suit), 0.07, 0.1, 0.05, -0.07 + k*0.05, -0.74, 0.08*(k%2 ? 1 : -1)); f.rotation.x = Math.PI; arm.add(f); } // polsini sfilacciati
+      arm.add(mesh(G.sph, mat(0x3a3a3a), 0.13, 0.11, 0.13, 0, -0.78, 0));        // guanti senza dita
+      arm.add(mesh(G.box, smooth(o.skin), 0.1, 0.06, 0.08, 0, -0.88, -0.04));
+      if(s > 0){ const bag = new THREE.Group(); bag.position.set(0, -0.92, -0.05); arm.add(bag);   // bottiglia nel sacchetto di carta
+        bag.add(mesh(G.cyl, mat(0xa8865a), 0.16, 0.34, 0.16, 0, -0.1, 0)); bag.add(mesh(G.cyl, mat(0x2a6a3a), 0.06, 0.16, 0.06, 0, 0.12, 0)); }
+    } else arm.add(mesh(G.sph, smooth(o.skin), 0.12, 0.12, 0.12, 0, -0.78, 0));
     body.add(arm); arms.push(arm);
   }
+  const extra = {};
   const tH = o.long ? 1.15 : 0.88;
   body.add(mesh(G.box, mat(o.suit), 0.78, tH, 0.44, 0, 1.36 - (tH-0.88)/2, 0));
   let tie = null;
@@ -506,16 +646,30 @@ function human(o){
     tie.userData.blade = blade;
     for(let i=0;i<2;i++) body.add(mesh(G.sph, mat(0x111111), 0.03, 0.03, 0.02, 0.06, 1.2 + i*0.18, -0.235)); // bottoni
   }
-  if(o.coat){
-    body.add(mesh(G.box, mat(o.coat2), 0.18, 0.2, 0.03, -0.2, 1.15, -0.235));             // toppe
-    body.add(mesh(G.box, mat(0x8a8a5a), 0.16, 0.16, 0.03, 0.22, 1.5, 0.235));
-    const sc = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.09, 6, 12), mat(o.scarf)); sc.rotation.x = Math.PI/2; sc.position.y = 1.86; body.add(sc);
-    body.add(mesh(G.box, mat(o.scarf), 0.14, 0.45, 0.06, 0.12, 1.6, -0.26));
+  if(o.rags){ // Jacky: vestiti da pezzente
+    const coatM = mat(0x6a5a3c), dirt = mat(0x4a3e2a);
+    body.add(mesh(new THREE.CylinderGeometry(0.44, 0.56, 0.7, 8), coatM, 1, 1, 1, 0, 0.68, 0));      // falda lunga
+    for(let i=0;i<16;i++){ const a = i/16*Math.PI*2; const f = mesh(G.cone4, coatM, 0.12, 0.18 + Math.random()*0.12, 0.05, Math.cos(a)*0.53, 0.28, Math.sin(a)*0.53); f.rotation.set(Math.PI, -a, 0); body.add(f); } // orlo sfilacciato
+    body.add(mesh(G.box, mat(0x8a3a2a), 0.2, 0.22, 0.03, -0.2, 1.1, -0.235));       // toppa rossa
+    body.add(mesh(G.box, mat(0x3a5a8a), 0.16, 0.18, 0.03, 0.2, 1.55, -0.235));      // toppa blu
+    body.add(mesh(G.box, mat(0x9a9a6a), 0.22, 0.18, 0.03, 0.1, 1.3, 0.235));        // toppa dietro
+    body.add(mesh(G.circle, basic(0x1a1410), 0.06, 0.05, 1, -0.24, 1.55, 0.236));   // buco
+    for(let i=0;i<6;i++){ const st = mesh(G.sph, dirt, 0.08 + Math.random()*0.06, 0.05 + Math.random()*0.05, 0.02, (Math.random()-.5)*0.6, 0.9 + Math.random()*0.8, (i%2 ? -1 : 1)*0.232); body.add(st); } // macchie
+    body.add(mesh(G.box, mat(0x8a7a5a), 0.08, 0.08, 0.03, 0.02, 1.4, -0.24));      // bottone spaiato
+    body.add(mesh(G.box, mat(0x5a2a2a), 0.3, 0.4, 0.02, 0, 1.6, -0.226));          // maglione sotto
+    // sciarpa sbrindellata
+    const sc = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.09, 6, 12), mat(0x9a3a3a)); sc.rotation.x = Math.PI/2; sc.position.y = 1.88; body.add(sc);
+    const tail = new THREE.Group(); tail.position.set(0.14, 1.82, -0.24); body.add(tail);
+    tail.add(mesh(G.box, mat(0x9a3a3a), 0.13, 0.5, 0.05, 0, -0.25, 0));
+    for(let i=0;i<4;i++) tail.add(mesh(G.box, mat(0x9a3a3a), 0.025, 0.1, 0.03, -0.05 + i*0.033, -0.55, 0));
+    // mosche che ronzano
+    const flies = new THREE.Group(); flies.position.y = 2.4; body.add(flies);
+    for(let i=0;i<4;i++){ const f = new THREE.Group(); f.add(mesh(G.sph, basic(0x111111), 0.03, 0.03, 0.04)); f.add(mesh(G.box, basic(0xdddddd, {transparent:true, opacity:.6}), 0.08, 0.005, 0.03, 0, 0.02, 0)); f.userData.ph = Math.random()*6; flies.add(f); }
+    extra.flies = flies;
   }
   const head = new THREE.Group(); head.position.set(0, 2.24, 0); body.add(head);
-  head.add(mesh(G.sph, smooth(o.skin), 0.42, 0.46, 0.42));
-  head.add(mesh(G.cyl, smooth(o.skin), 0.24, 0.2, 0.24, 0, -0.46, 0));
-  faceOn(head, o); hairOn(head, o);
+  if(o.style) head.add(detailedHead(o.style));
+  else { head.add(mesh(G.sph, smooth(o.skin), 0.42, 0.46, 0.42)); head.add(mesh(G.cyl, smooth(o.skin), 0.24, 0.2, 0.24, 0, -0.46, 0)); faceOn(head, o); hairOn(head, o); }
   const crown = o.crown ? laurel() : null; if(crown) head.add(crown);
   const cap = capModel(); cap.scale.setScalar(0.72); cap.position.y = 0.5; cap.visible = false; head.add(cap);
   // smartwatch al polso sinistro, schermo verso la camera quando corre
@@ -524,7 +678,7 @@ function human(o){
   const wc = new THREE.Mesh(G.watchCase, watchCaseMat); wc.scale.setScalar(0.24); wc.position.z = 0.15; watch.add(wc);
   const ws = new THREE.Mesh(G.watchScreen, watchScreenMat); ws.scale.setScalar(0.24); ws.position.z = 0.15 + 0.17*0.24; watch.add(ws);
   root.add(blob(0.55));
-  return {root, body, legs, arms, head, tie, crown, cap, watch};
+  return {root, body, legs, arms, head, tie, crown, cap, watch, ...extra};
 }
 
 function animHuman(h, t, speed, air){
@@ -532,13 +686,15 @@ function animHuman(h, t, speed, air){
   h.legs[0].rotation.x = air ? -0.6 : a*0.9; h.legs[1].rotation.x = air ? 0.4 : -a*0.9;
   h.arms[0].rotation.x = -a*0.9; h.arms[1].rotation.x = a*0.9;
   h.body.position.y = air ? 0 : Math.abs(Math.cos(t*speed))*0.08;
+  if(h.flies) h.flies.children.forEach((f,i) => { const a = t*(6 + i) + f.userData.ph; f.position.set(Math.cos(a)*0.55, Math.sin(a*1.7)*0.2 + 0.1, Math.sin(a)*0.5); });
   if(h.tie){ h.tie.userData.blade.rotation.x = 0.25 + Math.sin(t*16)*0.15; h.tie.userData.blade.rotation.z = Math.sin(t*11)*0.12; }
 }
 
-const massi = human({suit:0x1c1b26, pants:0x1c1b26, shoes:0x111111, skin:0xf4cfae, nose:0xeab996, hair:0x3a2416, crown:true, tie:0xff5fa8, cuffs:true, smile:true, cheeks:true, look:0.02});
+const massi = human({style:'massi', suit:0x1c1b26, pants:0x1c1b26, shoes:0x111111, skin:HEADS.massi.skin, hair:HEADS.massi.hair, crown:true, tie:0xff5fa8, cuffs:true});
 scene.add(massi.root);
-const cloch = human({suit:0x6d5a3e, coat:true, coat2:0x8a6a4a, scarf:0x8a3a3a, long:true, pants:0x4a4a52, shoes:0x3a2a20, skin:0xf0c4a0, nose:0xe0a888, hair:0x3a2518, curly:true, mustache:true, stubble:0x6a4a3a, brow:-0.05});
+const cloch = human({style:'jacky', rags:true, suit:0x6a5a3c, long:true, pants:0x5a5448, skin:HEADS.jacky.skin, hair:HEADS.jacky.hair});
 cloch.root.scale.setScalar(1.05); scene.add(cloch.root);
+for(const h of [massi, cloch]){ h.head.scale.setScalar(1.15); h.head.position.y = 2.38; }
 
 /* ================= Ostacoli, monete, power-up ================= */
 const bookCols = [0xd94a4a, 0x3f7fd9, 0x4fb86a, 0xf2b134, 0x9a5ad0, 0xe07a3a];
@@ -901,7 +1057,7 @@ function update(dt){
         o.done = true; S.shake = 0.35; SFX.hit();
         if(S.shield > 0){ S.shield = 0; burst(m.position, 0xffcf3a, 20); m.visible = false; flash('Salvato dalla borsa di studio!'); }
         else if(o.kind === 'block' || S.chaser > 0.25){ gameOver(); return; }
-        else { S.chaser = 1; m.visible = false; burst(m.position, 0xffffff, 14); flash('Ti sta raggiungendo!'); }
+        else { S.chaser = 1; m.visible = false; burst(m.position, 0xffffff, 14); flash('Jacky ti sta raggiungendo!'); }
       }
     }
   }
@@ -1012,7 +1168,7 @@ async function gameOver(){
   const sc = S.score;
   $('finalScore').textContent = sc;
   $('finalTitle').textContent = 'Titolo: ' + titleFor(sc);
-  $('overMsg').textContent = ['Preso!','Ti ha raggiunto!','Il clochard vince','Niente laurea oggi'][Math.floor(Math.random()*4)];
+  $('overMsg').textContent = ['Jacky ti ha preso!','Ti ha raggiunto!','Vince Jacky','Niente laurea oggi'][Math.floor(Math.random()*4)];
   setTimeout(()=>scr('sOver'), 1100);
   $('lb').innerHTML = '<li>Caricamento…</li>'; $('lbNote').textContent = '';
   try{ await LB.submit(NAME, sc); }catch(e){ $('lbNote').textContent = 'Punteggio non salvato: controlla la connessione.'; }
