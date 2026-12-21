@@ -121,6 +121,7 @@ const LB = {
 /* ================= Costanti di gioco ================= */
 const LX = 1.8;                 // distanza tra corsie
 const SPAWN_Z = -120;           // dove nascono gli oggetti
+const FLY_Y = 5.0;              // quota di volo col Ciao Pollo!
 const MILES = [
   [500,  'Jacky ti ha visto!', 0],
   [1000, 'Fuga in centro', 1],
@@ -419,6 +420,31 @@ function pwWatch(){
   g.scale.setScalar(1.25); g.userData.watch = w;
   return g;
 }
+let pollo = null;
+function pwBurger(){
+  if(!pollo){
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#e3262c'; x.fillRect(0,0,256,128); x.fillStyle = '#ffd23a'; x.fillRect(0,96,256,32);
+    x.fillStyle = '#ffffff'; x.font = '900 52px Arial Black, Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('Ciao', 128, 30); x.fillText('Pollo!', 128, 72); x.fillStyle = '#e3262c'; x.font = '700 22px Arial'; x.fillText('CHICKENBURGER', 128, 112);
+    pollo = new THREE.CanvasTexture(c); pollo.colorSpace = THREE.SRGBColorSpace; pollo.anisotropy = 4;
+  }
+  const g = new THREE.Group(), b = new THREE.Group(); g.add(b);
+  const bun = sm(0xdc9a46, 0.6);
+  b.add(mesh(G.sph, bun, 0.6, 0.18, 0.6, 0, -0.32, 0));                                        // pane sotto
+  const lettuce = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.07, 6, 18), sm(0x6cc23e, 0.7)); lettuce.rotation.x = Math.PI/2; lettuce.position.y = -0.2; b.add(lettuce);
+  b.add(mesh(G.sph, sm(0xc0702a, 0.85), 0.64, 0.15, 0.6, 0, -0.08, 0));                         // pollo fritto
+  for(let i=0;i<18;i++){ const a = i/18*Math.PI*2; b.add(mesh(G.sph, sm(0xd8893a, 0.9), 0.1, 0.08, 0.1, Math.cos(a)*0.55, -0.08 + Math.sin(i*3)*0.03, Math.sin(a)*0.52)); }
+  const ch = mesh(G.box, sm(0xffc531, 0.5), 0.8, 0.03, 0.8, 0, 0.04, 0); ch.rotation.y = Math.PI/4; b.add(ch);   // formaggio
+  b.add(mesh(G.cyl, sm(0xe8463a, 0.5), 0.5, 0.05, 0.5, 0, 0.08, 0));                            // pomodoro
+  const top = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 14, 0, Math.PI*2, 0, Math.PI/2), bun); top.scale.set(0.62, 0.45, 0.62); top.position.y = 0.1; b.add(top);
+  for(let i=0;i<16;i++){ const a = Math.random()*Math.PI*2, rr = Math.sqrt(Math.random())*0.5, yy = 0.1 + 0.45*Math.sqrt(Math.max(0, 1 - (rr/0.62)**2));
+    const sd = mesh(G.sph, sm(0xfbf3dc, 0.6), 0.04, 0.02, 0.025, Math.cos(a)*rr, yy, Math.sin(a)*rr); sd.rotation.y = a; b.add(sd); }
+  b.add(mesh(G.cyl, sm(0xe8d2a0, 0.8), 0.03, 0.9, 0.03, 0.12, 0.8, 0));                         // stecchino
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), new THREE.MeshBasicMaterial({map:pollo, side:THREE.DoubleSide})); flag.position.set(0.57, 1.0, 0); b.add(flag);
+  const halo = new THREE.Mesh(G.circle, basic(0xffa040, {transparent:true, opacity:.35, depthWrite:false})); halo.scale.setScalar(1.05); halo.position.z = -0.6; g.add(halo);
+  g.userData.watch = b; g.scale.setScalar(1.05); return g;
+}
 function pwCap(){
   const g = capModel();
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.05, 6, 24), basic(0xffcf3a, {transparent:true, opacity:.7})); g.add(ring);
@@ -677,8 +703,19 @@ const TOONHEAD = {
   // Jacky: viso largo e pieno, occhi socchiusi, naso largo, baffetti sottili, barba incolta, ricci sotto il berretto
   jacky: {sx:0.46, sy:0.47, sz:0.45, jawN:0.08, chin:0.04, nose:0.11, noseW:0.12, noseL:0.13, noseY:-0.12, cheek:0.05,
           skin:0xf2c4a2, blush:0xeea08e, hair:0x2f1e12, iris:0x4a3020, stubble:0x7a5a48, eyeX:0.36, eyeY:0.12, eyeR:0.092, lidUp:0.22, lidDn:-0.5,
-          brow:[[-0.6,0.31],[-0.36,0.32],[-0.1,0.26]], browW:0.05, mouth:'smirk', mouthY:-0.5, mustache:true, beanie:true}
+          brow:[[-0.6,0.31],[-0.36,0.32],[-0.1,0.26]], browW:0.05, mouth:'smirk', mouthY:-0.5, mustache:true, beanie:true},
+  // Don: viso lungo, capelli lunghi scuri tirati indietro fino al mento, sopracciglia folte e basse, naso importante, baffi e barba corta
+  don:   {sx:0.39, sy:0.54, sz:0.43, jawN:0.22, chin:0.06, nose:0.16, noseW:0.1, noseL:0.21, noseY:-0.14, cheek:0.02,
+          skin:0xe6b48e, blush:0xe0907e, hair:0x1e1612, iris:0x3a2416, stubble:0x5a4236, eyeX:0.36, eyeY:0.12, eyeR:0.09, lidUp:0.3, lidDn:-0.6,
+          brow:[[-0.6,0.27],[-0.36,0.31],[-0.1,0.27]], browW:0.08, mouth:'flat', mouthY:-0.52, mustache:'thick'}
 };
+let IRIS_CAP = null;
+function irisCapGeo(){ // calotta sferica con UV piane per l'iride
+  if(IRIS_CAP) return IRIS_CAP;
+  const th = 0.62, g = new THREE.SphereGeometry(1.008, 32, 12, 0, Math.PI*2, 0, th), ps = g.attributes.position, uv = g.attributes.uv, k = 2*Math.sin(th);
+  for(let i=0;i<ps.count;i++) uv.setXY(i, 0.5 - ps.getX(i)/k, 0.5 + ps.getZ(i)/k);
+  return IRIS_CAP = g;
+}
 function toonIrisTex(hex){
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
   const col = new THREE.Color(hex), dk = col.clone().multiplyScalar(0.55), lt = col.clone().lerp(new THREE.Color(0xffffff), 0.25);
@@ -733,8 +770,9 @@ function cartoonHead(style){
   for(const s of [-1,1]){
     const r = p.eyeR, [ex, ey, ez] = P(s*p.eyeX, p.eyeY, -r*0.2);
     const eye = new THREE.Group(); eye.position.set(ex, ey, ez); eye.rotation.y = -s*0.18; g.add(eye);
-    eye.add(mesh(G.sph, white, r, r*1.08, r*0.55));
-    const ir = mesh(G.circle, irisM, r*0.62, r*0.62, 1, -s*r*0.04, -r*0.06, -r*0.55 - 0.003); ir.rotation.y = Math.PI; eye.add(ir);
+    const eb = new THREE.Group(); eb.scale.set(r, r*1.08, r*0.55); eye.add(eb);
+    eb.add(new THREE.Mesh(G.sph, white));
+    const ir = new THREE.Mesh(irisCapGeo(), irisM); ir.rotation.set(-Math.PI/2 - 0.05, 0, 0); ir.rotation.order = 'YXZ'; ir.rotation.y = s*0.04; eb.add(ir);
     // palpebra superiore (scende di lidUp) e inferiore (sale di lidDn)
     const lg = new THREE.Group(); lg.scale.set(r*1.1, r*1.16, r*0.6); eye.add(lg);
     const up = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI*2, 0, Math.PI/2), lidM); up.rotation.x = Math.asin(p.lidUp); lg.add(up);
@@ -742,10 +780,14 @@ function cartoonHead(style){
     const dn = new THREE.Mesh(new THREE.SphereGeometry(0.99, 32, 16, 0, Math.PI*2, Math.PI/2, Math.PI/2), lidM); dn.rotation.x = -Math.asin(-p.lidDn); lg.add(dn);
     // sopracciglio spesso e arrotondato
     const b = p.brow.map(([bx, by]) => new THREE.Vector2(s*bx*p.sx, by*p.sy)), w = p.browW;
-    const sh = new THREE.Shape(); const top = b.map((v,i) => new THREE.Vector2(v.x, v.y + w*0.5*(i === 0 ? 0.2 : 1))), bot = b.map((v,i) => new THREE.Vector2(v.x, v.y - w*0.5*(i === 0 ? 0.2 : i === 2 ? 0.9 : 1)));
-    if(s > 0){ top.reverse(); bot.reverse(); }
-    sh.moveTo(top[0].x, top[0].y); sh.splineThru(top.slice(1)); sh.lineTo(bot[2].x, bot[2].y); sh.splineThru([bot[1], bot[0]]); sh.lineTo(top[0].x, top[0].y);
-    decal(sh, 0, 0, 0.012, dm(p.hair, 0.8), 16);
+    const n = new THREE.Vector2(), sh = new THREE.Shape();
+    const off = (v, f) => new THREE.Vector2(v.x, v.y + f*w*0.5);
+    const tip = b[2].clone().add(new THREE.Vector2(s*0.02*-1, -0.005));
+    sh.moveTo(b[0].x, b[0].y - w*0.42);
+    sh.quadraticCurveTo(b[0].x - s*w*0.35, b[0].y, b[0].x, b[0].y + w*0.45);
+    sh.splineThru([off(b[0].clone().lerp(b[1], 0.5), 1.0), off(b[1], 0.95), off(b[1].clone().lerp(b[2], 0.6), 0.55), tip]);
+    sh.splineThru([off(b[1].clone().lerp(b[2], 0.6), -0.35), off(b[1], -0.85), off(b[0].clone().lerp(b[1], 0.5), -0.95), new THREE.Vector2(b[0].x, b[0].y - w*0.42)]);
+    decal(sh, 0, 0, 0.012, dm(p.browC || p.hair, 0.8), 24);
   }
   // bocca
   if(p.mouth === 'grin'){
@@ -755,13 +797,21 @@ function cartoonHead(style){
     { const tm = dm(0xfffcf4, 0.3); tm.emissive = new THREE.Color(0x444444); decal(t, 0, p.mouthY, 0.01, tm, 16); }
     const tg = new THREE.Shape(); tg.absellipse(0, -0.095, 0.05, 0.015, 0, Math.PI*2); decal(tg, 0, p.mouthY, 0.01, dm(0xd0606a, 0.5));
     for(const s of [-1,1]){ const d = new THREE.Shape(); d.absellipse(s*(W + 0.02), 0.03, 0.022, 0.01, 0, Math.PI*2); decal(d, 0, p.mouthY, 0.006, dm(new THREE.Color(p.skin).multiplyScalar(0.8).getHex())); } // fossette
+  } else if(p.mouth === 'flat'){
+    const sh = new THREE.Shape(); sh.moveTo(-0.1, 0.0); sh.quadraticCurveTo(0, 0.008, 0.1, 0.0); sh.quadraticCurveTo(0, -0.016, -0.1, 0.0);
+    decal(sh, 0, p.mouthY, 0.006, dm(0x5a2420, 0.6));
+    const lip = new THREE.Shape(); lip.moveTo(-0.085, -0.008); lip.quadraticCurveTo(0, -0.07, 0.085, -0.008); lip.quadraticCurveTo(0, -0.02, -0.085, -0.008);
+    decal(lip, 0, p.mouthY, 0.004, dm(0xc88070, 0.6));
   } else {
     const sh = new THREE.Shape(); sh.moveTo(-0.11, 0.0); sh.quadraticCurveTo(0, -0.012, 0.13, 0.03); sh.quadraticCurveTo(0.02, -0.03, -0.11, -0.012); sh.lineTo(-0.11, 0.0);
     decal(sh, 0, p.mouthY, 0.006, dm(0x6a2a24, 0.6));
     const lip = new THREE.Shape(); lip.moveTo(-0.08, -0.018); lip.quadraticCurveTo(0, -0.055, 0.09, -0.012); lip.quadraticCurveTo(0, -0.03, -0.08, -0.018);
     decal(lip, 0, p.mouthY, 0.004, dm(0xc07870, 0.6));
   }
-  if(p.mustache){
+  if(p.mustache === 'thick'){
+    const m = new THREE.Shape(); m.moveTo(-0.17, -0.05); m.quadraticCurveTo(-0.12, 0.035, 0, 0.03); m.quadraticCurveTo(0.12, 0.035, 0.17, -0.05); m.quadraticCurveTo(0.1, -0.01, 0, -0.01); m.quadraticCurveTo(-0.1, -0.01, -0.17, -0.05);
+    decal(m, 0, p.mouthY + 0.1, 0.01, dm(0x24180f, 0.9), 16);
+  } else if(p.mustache){
     const m = new THREE.Shape(); m.moveTo(-0.16, -0.035); m.quadraticCurveTo(-0.08, 0.03, 0, 0.012); m.quadraticCurveTo(0.08, 0.03, 0.16, -0.035); m.quadraticCurveTo(0.08, -0.002, 0, -0.012); m.quadraticCurveTo(-0.08, -0.002, -0.16, -0.035);
     decal(m, 0, p.mouthY + 0.1, 0.008, dm(0x3a2618, 0.9), 16);
   }
@@ -782,6 +832,17 @@ function cartoonHead(style){
     // ciocca della frangia che scende di lato sulla fronte
     const fr = new THREE.Mesh(G.sph, hm); const [fx, fy, fz] = P(0.18, 0.62, 0.05); fr.position.set(fx, fy, fz); fr.scale.set(0.2, 0.07, 0.08); fr.rotation.set(0.2, 0, -0.35); g.add(fr);
     for(const s of [-1,1]) g.add(mesh(G.sph, hm, 0.07, 0.17, 0.15, s*p.sx*0.98, 0.17, 0.05)); // basette/lati
+  } else if(style === 'don'){
+    // capelli lunghi tirati indietro con la riga, che scendono fino al mento
+    const cg = new THREE.SphereGeometry(1, 48, 24, 0, Math.PI*2, 0, Math.PI*0.62); cg.rotateX(1.0);
+    const cap = new THREE.Mesh(cg, hm); cap.scale.set(p.sx*1.1, p.sy*1.12, p.sz*1.12); cap.position.set(0, 0.02, 0.02); g.add(cap);
+    { const pt = mesh(G.box, sm(new THREE.Color(p.hair).multiplyScalar(0.6).getHex(), 0.9), 0.012, 0.01, 0.3, 0.06, p.sy*1.01, 0.0); pt.rotation.x = 0.2; g.add(pt); } // riga
+    for(const s of [-1,1]){
+      const sd = mesh(G.sph, hm, 0.11, 0.42, 0.3, s*(p.sx + 0.03), -0.06, 0.1); sd.rotation.z = s*0.08; g.add(sd);                           // bande laterali lunghe
+      const lo = mesh(G.sph, hl, 0.09, 0.16, 0.2, s*(p.sx + 0.05), -0.4, 0.14); lo.rotation.z = -s*0.3; g.add(lo);                           // punte che si arricciano
+      g.add(mesh(G.sph, basic(0xf4f2ee), 0.035, 0.045, 0.035, s*(p.sx + 0.0), -0.02, -0.06));                                               // auricolari
+    }
+    g.add(mesh(G.sph, hm, p.sx*1.05, 0.5, 0.22, 0, -0.12, p.sz*0.72));                                                                      // dietro fino al collo
   } else {
     const hm2 = hl;
     // ricci a pallini morbidi
@@ -1115,14 +1176,6 @@ function sign(text, bg, fg){
     for(let x=24; x<w; x+=48){ g.fillStyle = '#fff'; g.beginPath(); g.arc(x, 18, 4, 0, 7); g.arc(x, h-18, 4, 0, 7); g.fill(); }
   });
 }
-let esameTex = null;
-function obBanner(){
-  esameTex = esameTex || sign('ESAME A SORPRESA', '#2a1d55', '#ffcf3a');
-  const g = new THREE.Group();
-  for(const s of [-1,1]) g.add(mesh(G.box, mat(0x2a1d55), 0.14, 2.9, 0.14, s*0.75, 1.45, 0));
-  g.add(mesh(G.box, [mat(0x2a1d55),mat(0x2a1d55),mat(0x2a1d55),mat(0x2a1d55), new THREE.MeshBasicMaterial({map:esameTex}), new THREE.MeshBasicMaterial({map:esameTex})], 1.7, 0.95, 0.12, 0, 2.15, 0));
-  g.add(blob(0.8)); g.userData = {kind:'high', depth:0.5}; return g;
-}
 function bird(){
   const b = new THREE.Group();
   b.add(mesh(G.sph, mat(0x8a8aa0), 0.22, 0.17, 0.32));
@@ -1203,17 +1256,49 @@ function obWorks(){
   g.add(mesh(G.sph, basic(0xffb020), 0.1, 0.1, 0.1, 0.75, 2.4, 0));
   g.add(blob(0.9)); g.userData = {kind:'block', depth:0.8}; return g;
 }
-function obVigile(){
-  const v = human({suit:0x2c3e8f, pants:0x1e2a60, shoes:0x111111, skin:0xf0c8a0, hair:0x222222, mustache:true});
-  v.head.add(mesh(G.cyl, mat(0xffffff), 0.95, 0.18, 0.95, 0, 0.32, 0)); v.head.add(mesh(G.cyl, mat(0x1e2a60), 0.6, 0.2, 0.6, 0, 0.45, 0));
-  v.arms[1].rotation.x = -2.6; v.arms[1].rotation.z = 0.2; // alza la paletta
-  v.arms[1].add(mesh(G.cyl, mat(0xd8343a), 0.3, 0.04, 0.3, 0, -0.95, 0));
-  const g = new THREE.Group(); g.add(v.root); v.root.rotation.y = Math.PI; v.root.scale.setScalar(1.15);
-  // bidone accanto
-  g.add(mesh(G.cyl, mat(0x4f9a6a), 0.6, 1.0, 0.6, 0.6, 0.5, 0.2));
-  g.userData = {kind:'block', depth:0.8}; return g;
+let DON_T = null, mayoTex = null;
+function mayoLabel(){
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const x = c.getContext('2d');
+  x.fillStyle = '#ffe27a'; x.fillRect(0,0,1024,256); x.fillStyle = '#2a64c8'; x.fillRect(0,0,1024,26); x.fillRect(0,230,1024,26);
+  x.font = '900 150px Arial Black, Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  for(const cx of [256, 768]){ x.lineWidth = 16; x.strokeStyle = '#ffffff'; x.strokeText('MAYO', cx, 132); x.fillStyle = '#d41f2a'; x.fillText('MAYO', cx, 132); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-const LOW = [obBooks, obBarrier, obScooter], HIGH = [obBanner, obPigeons], BLOCK = [obBus, obWorks, obVigile];
+function mayoJar(){
+  const g = new THREE.Group();
+  mayoTex = mayoTex || mayoLabel();
+  const jarM = new THREE.MeshStandardMaterial({color:0xfbf6e4, roughness:0.25});
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 1.0, 40), jarM); g.add(body);
+  for(const y of [-0.5, 0.5]) g.add(mesh(G.sph, jarM, 0.46, 0.12, 0.46, 0, y, 0));
+  const lbl = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 0.62, 40, 1, true), new THREE.MeshStandardMaterial({map:mayoTex, roughness:0.5}));
+  lbl.rotation.y = Math.PI*0.5; g.add(lbl);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.16, 32), new THREE.MeshStandardMaterial({color:0x2a64c8, roughness:0.4})); lid.position.y = 0.66; g.add(lid);
+  return g;
+}
+function obDon(){
+  if(!DON_T){
+    const J = toon({style:'don', top:0x1c2232, pants:0x23262f, shoe:0xf2f2f2, shoeRough:0.5, skin:TOONHEAD.don.skin});
+    // maglione bianco e nero sotto il piumino aperto
+    const swc = document.createElement('canvas'); swc.width = swc.height = 128; const x = swc.getContext('2d');
+    x.fillStyle = '#f4f2ee'; x.fillRect(0,0,128,128); x.fillStyle = '#16161a';
+    for(let i=0;i<4;i++) for(let j=0;j<3;j++){ const cx = 16 + i*32, cy = 30 + j*36; x.fillRect(cx-3, cy-9, 6, 18); x.fillRect(cx-9, cy-3, 18, 6); }
+    for(let i=0;i<16;i++) x.fillRect(i*8, 118 - (i%2)*4, 6, 4);
+    const swt = new THREE.CanvasTexture(swc); swt.colorSpace = THREE.SRGBColorSpace;
+    J.chest.add(mesh(G.box, new THREE.MeshStandardMaterial({map:swt, roughness:0.9}), 0.34, 0.55, 0.03, 0, 0.36, -0.255));
+    { const col = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.04, 8, 20), sm(0x16161a, 0.9)); col.rotation.x = Math.PI/2; col.position.set(0, 0.72, -0.02); J.chest.add(col); }
+    for(const s of [-1,1]) J.chest.add(mesh(G.box, sm(0x2a3044, 0.6), 0.1, 0.62, 0.06, s*0.22, 0.34, -0.25));   // bordi del piumino
+    for(let i=0;i<4;i++){ const rg = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.03, 6, 24), sm(0x141a28, 0.6)); rg.rotation.x = Math.PI/2; rg.scale.set(1.12, 0.82, 1); rg.position.set(0, 0.02 + i*0.17, 0.01); J.spine.add(rg); } // cuciture del piumino
+    animToon(J, 1, {speed:0, idle:true});
+    // tiene in braccio il barattolo gigante
+    for(const i of [0,1]){ J.arms[i].rotation.x = 0.75; J.arms[i].rotation.z = (i ? 1 : -1)*-0.35; J.elbows[i].rotation.x = 0.7; }
+    const jar = mayoJar(); jar.position.set(0, 0.12, -0.55); jar.scale.setScalar(0.8); J.spine.add(jar);
+    J.root.scale.setScalar(1.1);
+    DON_T = J.root;
+  }
+  const g = new THREE.Group(), d = DON_T.clone(true); d.rotation.y = Math.PI; g.add(d);
+  g.userData = {kind:'block', depth:0.9}; return g;
+}
+const LOW = [obBooks, obBarrier, obScooter], HIGH = [obPigeons], BLOCK = [obBus, obWorks, obDon];
 
 const coinMat = new THREE.MeshStandardMaterial({color:0xffc928, metalness:0.15, roughness:0.35, emissive:0xb07800, emissiveIntensity:0.6, flatShading:true});
 const euroTex = canvasTex(64, 64, (g,w,h) => { g.fillStyle = '#ffc928'; g.fillRect(0,0,w,h); g.fillStyle = '#a86e00'; g.font = 'bold 46px Nunito, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('€', w/2, h/2+3); });
@@ -1291,11 +1376,16 @@ function reset(){
   clearObjs();
   S = { run:false, paused:false, over:false, t:0, dist:0, speed:12, coins:0, score:0,
         lane:0, x:0, y:0, vy:0, slide:0, spawnZ:-30, theme:0, themeT:1, prevTheme:0, mile:0,
-        shield:0, magnet:0, chaser:0.45, gl:0, glGap:2.5, gnd:0, camY:3.9, cgl:0, cglGap:1, deadT:0, shake:0, tramT:3, lastLane:0 };
+        shield:0, magnet:0, fly:0, noSpawn:0, flyCoin:0, chaser:0.45, gl:0, glGap:2.5, gnd:0, camY:3.9, cgl:0, cglGap:1, deadT:0, shake:0, tramT:3, lastLane:0 };
   applyTheme(0, 1);
 }
 
 function spawnRow(z){
+  if(S.noSpawn > 0){ // dopo il Ciao Pollo!: niente ostacoli, solo monete a terra
+    const l = [-1,0,1][Math.floor(Math.random()*3)];
+    for(let k=0;k<6;k++){ const m = coin(); m.position.set(l*LX, 0.9, z + 4 - k*1.6); scene.add(m); objs.push({t:'coin', lane:l, mesh:m}); }
+    return;
+  }
   // corsie ancora occupate da un bus lungo
   const busy = [-1,0,1].filter(l => objs.some(o => o.bus && o.lane === l && o.mesh.position.z - o.depth/2 < z + 4));
   const lanes = [-1,0,1].filter(l => !busy.includes(l)).sort(()=>Math.random()-.5);
@@ -1316,6 +1406,7 @@ function spawnRow(z){
   const free = lanes[lanes.length - 1], r = Math.random();
   if(r < .05){ const m = pwCap(); m.position.set(free*LX, 1.2, z); scene.add(m); objs.push({t:'pw', p:'shield', lane:free, mesh:m}); }
   else if(r < .1){ const m = pwWatch(); m.position.set(free*LX, 1.2, z); scene.add(m); objs.push({t:'pw', p:'magnet', lane:free, mesh:m}); }
+  else if(r < .135 && S.dist > 150){ const m = pwBurger(); m.position.set(free*LX, 1.2, z); scene.add(m); objs.push({t:'pw', p:'fly', lane:free, mesh:m}); }
   else {
     const n2 = 5 + Math.floor(Math.random()*3);
     for(let k=0;k<n2;k++){ const m = coin(); m.position.set(free*LX, 0.9, z + 4 - k*1.6); scene.add(m); objs.push({t:'coin', lane:free, mesh:m}); }
@@ -1356,7 +1447,7 @@ addEventListener('keydown', e => {
 const live = () => S.run && !S.paused;
 function move(d){ if(!live()) return; const n = Math.max(-1, Math.min(1, S.lane + d)); if(n !== S.lane){ S.lane = n; SFX.lane(); } }
 function jump(){ if(live() && S.y <= S.gnd + 0.02){ S.vy = 9.5; S.slide = 0; SFX.jump(); } }
-function slide(){ if(!live()) return; S.slide = 0.75; if(S.y > S.gnd + 0.02) S.vy = -22; SFX.slide(); }
+function slide(){ if(!live() || S.fly > 0) return; S.slide = 0.75; if(S.y > S.gnd + 0.02) S.vy = -22; SFX.slide(); }
 
 /* ================= Tema / atmosfera ================= */
 const cA = new THREE.Color(), cB = new THREE.Color();
@@ -1391,11 +1482,16 @@ function update(dt){
     S.speed = Math.min(30, 12 + S.dist/180);
     S.dist += dz;
     S.gnd = groundAt();
-    if(S.y > S.gnd + 0.001 || S.vy > 0){ S.vy -= 26*dt; S.y += S.vy*dt; if(S.y <= S.gnd){ S.y = S.gnd; S.vy = 0; } }
+    if(S.fly > 0){ // in volo col Ciao Pollo!
+      S.fly -= dt; S.vy = 0; S.y += (FLY_Y - S.y)*Math.min(1, dt*3.5);
+      if(S.fly <= 0){ S.fly = 0; flash('Atterraggio!'); }
+    }
+    else if(S.y > S.gnd + 0.001 || S.vy > 0){ S.vy -= 26*dt; S.y += S.vy*dt; if(S.y <= S.gnd){ S.y = S.gnd; S.vy = 0; } }
     else { S.y = S.gnd; S.vy = 0; }
     if(S.slide > 0) S.slide -= dt;
     if(S.shield > 0) S.shield -= dt;
     if(S.magnet > 0) S.magnet -= dt;
+    if(S.noSpawn > 0) S.noSpawn -= dt;
     S.chaser = Math.max(0, S.chaser - dt*0.13);
     S.spawnZ += dz;
     while(S.spawnZ > SPAWN_Z + 0){ S.spawnZ -= Math.max(11, 20 - S.dist/400); spawnRow(SPAWN_Z + (S.spawnZ - SPAWN_Z)); }
@@ -1415,7 +1511,7 @@ function update(dt){
     if(o.t === 'coin'){
       o.mesh.rotation.y = Math.sin(S.t*3 + m.position.z*0.5)*0.55;
       if(S.magnet > 0 && m.position.z > -14 && m.position.z < 1){ m.position.x += (S.x - m.position.x)*Math.min(1, dt*10); m.position.y += (S.y + 1 - m.position.y)*Math.min(1, dt*10); }
-    } else if(o.t === 'pw'){ if(o.p === 'magnet'){ m.userData.watch.rotation.y = Math.sin(S.t*2)*0.18; m.userData.watch.rotation.x = -0.1; } else m.rotation.y += dt*2.5; m.position.y = 1.3 + Math.sin(S.t*3)*0.12; }
+    } else if(o.t === 'pw'){ if(o.p === 'magnet' || o.p === 'fly'){ m.userData.watch.rotation.y = Math.sin(S.t*2)*0.18; m.userData.watch.rotation.x = -0.1; } else m.rotation.y += dt*2.5; m.position.y = 1.3 + Math.sin(S.t*3)*0.12; }
     else if(m.userData.birds){ for(const b of m.userData.birds){ const a = Math.sin(S.t*18 + b.userData.ph)*0.8; b.userData.w[0].rotation.z = a; b.userData.w[1].rotation.z = -a; b.position.y += Math.sin(S.t*3 + b.userData.ph)*0.003; } }
 
     if(m.position.z > 12){ scene.remove(m); objs.splice(i,1); continue; }
@@ -1426,7 +1522,13 @@ function update(dt){
       if(dzp < 0.7 && sameLane && Math.abs((S.y + 1) - m.position.y) < 1.3){ o.done = true; S.coins++; SFX.coin(); burst(m.position, 0xffcf3a, 6); scene.remove(m); objs.splice(i,1); }
     } else if(o.t === 'pw'){
       if(dzp < 0.9 && sameLane){ o.done = true; SFX.pw(); burst(m.position, o.p === 'shield' ? 0xffcf3a : 0x6ab0ff, 16);
-        if(o.p === 'shield'){ S.shield = 7; flash('Borsa di studio!'); } else { S.magnet = 9; flash('Smartwatch: calamita!'); }
+        if(o.p === 'shield'){ S.shield = 7; flash('Borsa di studio!'); }
+        else if(o.p === 'fly'){ S.fly = 5; S.flyCoin = 0; S.slide = 0; S.noSpawn = Math.max(0, 8 - Math.abs(SPAWN_Z)/S.speed); flash('Ciao Pollo! Si vola!');
+          // pioggia di monete in cielo su tutte e tre le corsie per tutta la durata del volo
+          for(let zc = -10; zc > -S.speed*4.7; zc -= 1.5) for(const l of [-1,0,1]){ const c = coin(); c.position.set(l*LX, FLY_Y + 1, zc); scene.add(c); objs.push({t:'coin', lane:l, mesh:c}); }
+          // via gli ostacoli che arriverebbero dopo l'atterraggio
+          for(let q=objs.length-1;q>=0;q--){ const oq = objs[q]; if(oq.t === 'obs' && oq.mesh.position.z < -5*S.speed){ scene.remove(oq.mesh); objs.splice(q,1); if(q < i) i--; } } }
+        else { S.magnet = 9; flash('Smartwatch: calamita!'); }
         scene.remove(m); objs.splice(i,1); }
     } else if(dzp < o.depth/2 + 0.35 && sameLane){
       const ok = o.bus ? S.y >= BUS_ROOF - 0.45 : (o.kind === 'low' && S.y > 0.9) || (o.kind === 'high' && (S.slide > 0 || S.y > 2.4)) || (o.kind === 'block' && S.y > 2.5);
@@ -1469,7 +1571,7 @@ function update(dt){
   // camera
   const camX = S.x*0.55;
   camera.position.x += (camX - camera.position.x)*Math.min(1, dt*8);
-  S.camY = (S.camY ?? 3.9) + ((3.9 + S.gnd*0.8 + (S.y - S.gnd)*0.3) - (S.camY ?? 3.9))*Math.min(1, dt*6); camera.position.y = S.camY;
+  S.camY = (S.camY ?? 3.9) + ((3.9 + S.gnd*0.8 + (S.y - S.gnd)*(S.fly > 0 ? 0.85 : 0.3)) - (S.camY ?? 3.9))*Math.min(1, dt*6); camera.position.y = S.camY;
   camera.position.z = 6.2;
   if(S.shake > 0){ S.shake -= dt; camera.position.x += (Math.random()-.5)*0.25; camera.position.y += (Math.random()-.5)*0.25; }
   camera.lookAt(camera.position.x*0.6, S.camY - 2.4, -6);
@@ -1488,6 +1590,7 @@ function update(dt){
     const pw = [];
     if(S.shield > 0) pw.push('🎓 Borsa di studio ' + Math.ceil(S.shield) + 's');
     if(S.magnet > 0) pw.push('⌚ Smartwatch ' + Math.ceil(S.magnet) + 's');
+    if(S.fly > 0) pw.push('🍔 Ciao Pollo! ' + Math.ceil(S.fly) + 's');
     const html = pw.map(t => '<div>' + t + '</div>').join('');
     if(pwEl.dataset.h !== html){ pwEl.innerHTML = html; pwEl.dataset.h = html; }
   }
@@ -1575,7 +1678,7 @@ $('bMute').addEventListener('click', () => { muted = !muted; try{ localStorage.s
 document.addEventListener('visibilitychange', () => { if(document.hidden && S.run && !S.paused){ S.paused = true; music(false); scr('sPause'); } });
 
 reset();
-if(location.hash === '#dbg') window.__dbg = {THREE, scene, camera, renderer, massi, cloch, pwWatch, coin, obPigeons, obBus, objs, groundAt, S:()=>S, setS:o=>Object.assign(S,o)};
+if(location.hash === '#dbg') window.__dbg = {THREE, scene, camera, renderer, massi, cloch, pwWatch, pwBurger, obDon, coin, obPigeons, obBus, objs, groundAt, S:()=>S, setS:o=>Object.assign(S,o)};
 $('loading').remove();
 frame();
 </script>
