@@ -483,10 +483,10 @@ function capModel(){
 const gauss = d => Math.exp(-d*d);
 const HEADS = {
   // Massi: viso ovale e lungo, naso dritto e pronunciato, zigomi alti, grande sorriso con i denti, occhi che si stringono quando ride
-  massi: {photo:'assets/face_massi.png?v=2', apple:0.06, fold:0.03, jawDef:0.07, lip:0xc98478, eyeR:0.056, eyeX:0.33, sx:0.37, sy:0.54, sz:0.43, jaw:0.46, chin:0.12, cheek:0.05, nose:0.14, noseW:0.1, noseY:-0.12, brow:0.05, dbl:0,
+  massi: {apple:0.06, fold:0.03, jawDef:0.07, lip:0xc98478, eyeR:0.056, eyeX:0.33, sx:0.37, sy:0.54, sz:0.43, jaw:0.46, chin:0.12, cheek:0.05, nose:0.37, noseW:0.1, noseY:-0.12, brow:0.05, dbl:0,
           skin:0xf3c6a2, blush:0xf09a8a, stubble:null, hair:0x2e1c0e, eyes:0x4a2a16, lidUp:1.05, lidDn:-0.5, browArch:0.0, browT:0.03, smile:true},
   // Jacky: viso largo e pieno, mascella squadrata, naso largo, occhi socchiusi, baffetti sottili, barba di qualche giorno, ricci con frangetta
-  jacky: {photo:'assets/face_jacky.png?v=2', apple:0.06, fold:0.02, jawDef:0.0, lip:0xb87068, eyeR:0.054, eyeX:0.33, angry:'mild', shout:false, beanie:true, sx:0.45, sy:0.48, sz:0.45, jaw:0.16, chin:0.05, cheek:0.08, nose:0.18, noseW:0.15, noseY:-0.09, brow:0.05, dbl:0.08,
+  jacky: {apple:0.06, fold:0.02, jawDef:0.0, lip:0xb87068, eyeR:0.054, eyeX:0.33, angry:'mild', shout:false, beanie:true, sx:0.45, sy:0.48, sz:0.45, jaw:0.16, chin:0.05, cheek:0.08, nose:0.36, noseW:0.15, noseY:-0.09, brow:0.05, dbl:0.08,
           skin:0xf2c4a2, blush:0xe89a8a, stubble:0x6a4a3a, hair:0x2f1e12, eyes:0x3e2414, lidUp:0.75, lidDn:-0.85, browArch:0.0, browT:0.03, smile:false}
 };
 function headDeform(p){
