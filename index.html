@@ -324,11 +324,11 @@ function drawObj(o){
   }
   if(o.t==='pw'){
     const yy = y - u*0.35 - Math.sin(S.t*4)*u*0.05;
-    cx.fillStyle = o.p==='shield' ? '#3498db' : '#222';
+    cx.fillStyle = o.p==='shield' ? '#3498db' : '#fff';
     cx.beginPath(); cx.arc(x, yy, u*0.17, 0, 7); cx.fill();
-    cx.strokeStyle = '#fff'; cx.lineWidth = Math.max(1,u*0.025); cx.stroke();
+    cx.strokeStyle = o.p==='shield' ? '#fff' : '#3b82f6'; cx.lineWidth = Math.max(1,u*0.025); cx.stroke();
     if(o.p==='magnet' && IMG.watch.ok){ cx.drawImage(IMG.watch, x-u*.12, yy-u*.12, u*.24, u*.24); }
-    else { cx.fillStyle='#fff'; cx.font = `${u*0.15}px 'Lilita One'`; cx.textAlign='center'; cx.textBaseline='middle'; cx.fillText(o.p==='shield' ? 'B' : 'W', x, yy+1); }
+    else { cx.fillStyle = o.p==='shield' ? '#fff' : '#3b82f6'; cx.font = `${u*0.15}px 'Lilita One'`; cx.textAlign='center'; cx.textBaseline='middle'; cx.fillText(o.p==='shield' ? 'B' : 'W', x, yy+1); }
     return;
   }
   const k = o.o.kind, w = u*0.86;
@@ -374,20 +374,25 @@ function drawPerson(x, y, u, opt){
   // corpo
   const sh = hip - u*0.38*hgt;
   cx.fillStyle = opt.body; rr(x-u*0.15, sh, u*0.3, hip-sh+u*0.04, u*0.08); cx.fill();
+  if(opt.tie){
+    cx.fillStyle = '#fff'; cx.beginPath(); cx.moveTo(x-u*0.06, sh); cx.lineTo(x+u*0.06, sh); cx.lineTo(x, sh+u*0.16*hgt); cx.fill();
+    cx.fillStyle = opt.tie; cx.beginPath(); cx.moveTo(x-u*0.02, sh+u*0.01); cx.lineTo(x+u*0.02, sh+u*0.01); cx.lineTo(x+u*0.035, sh+u*0.26*hgt); cx.lineTo(x, sh+u*0.3*hgt); cx.lineTo(x-u*0.035, sh+u*0.26*hgt); cx.fill();
+  }
   // braccia
   cx.strokeStyle = opt.body; cx.lineWidth = u*0.08;
   cx.beginPath(); cx.moveTo(x-u*0.15, sh+u*0.06); cx.lineTo(x-u*0.26, sh+u*0.22 - legA*u*0.06); cx.stroke();
   cx.beginPath(); cx.moveTo(x+u*0.15, sh+u*0.06); cx.lineTo(x+u*0.26, sh+u*0.22 + legA*u*0.06); cx.stroke();
   // testa
-  const hr = u*0.17, hcY = sh - hr*0.9;
-  if(opt.face && opt.face.ok){
+  const photo = opt.face && opt.face.ok, hr = u*(photo ? 0.22 : 0.17), hcY = sh - hr*0.85;
+  if(photo){
     cx.save(); cx.beginPath(); cx.arc(x, hcY, hr, 0, 7); cx.clip();
     cx.drawImage(opt.face, x-hr, hcY-hr, hr*2, hr*2); cx.restore();
+    cx.strokeStyle = 'rgba(0,0,0,.4)'; cx.lineWidth = Math.max(1,u*0.012); cx.beginPath(); cx.arc(x, hcY, hr, 0, 7); cx.stroke();
   } else {
     cx.fillStyle = opt.skin; cx.beginPath(); cx.arc(x, hcY, hr, 0, 7); cx.fill();
     cx.fillStyle = opt.hair; cx.beginPath(); cx.arc(x, hcY - hr*0.15, hr*1.02, Math.PI*1.05, Math.PI*1.95); cx.fill();
   }
-  if(opt.beard){ cx.fillStyle = opt.beard; cx.beginPath(); cx.arc(x, hcY+hr*0.35, hr*0.75, 0, Math.PI); cx.fill(); }
+  if(opt.beard && !photo){ cx.fillStyle = opt.beard; cx.beginPath(); cx.arc(x, hcY+hr*0.35, hr*0.75, 0, Math.PI); cx.fill(); }
   if(opt.crown){
     cx.strokeStyle = '#3fae49'; cx.lineWidth = u*0.035;
     cx.beginPath(); cx.arc(x, hcY, hr*1.08, Math.PI*1.1, Math.PI*1.9); cx.stroke();
@@ -400,7 +405,7 @@ function drawPerson(x, y, u, opt){
 function drawPlayer(){
   const u = laneW(), x = W/2 + S.laneX*u*P(0), gy = sy(0);
   const y = gy - S.jump*u*0.18;
-  drawPerson(x, y, u, {body:'#e8433a', face:IMG.massi, slide:S.slide>0, run:S.run && S.jump<=0, crown:true, skin:'#f2c79b', hair:'#3a2418', groundY:gy, shield:S.shield>0});
+  drawPerson(x, y, u, {body:'#1c1c24', tie:'#ff5fa8', face:IMG.massi, slide:S.slide>0, run:S.run && S.jump<=0, crown:true, skin:'#f2c79b', hair:'#3a2418', groundY:gy, shield:S.shield>0});
 }
 
 function drawChaser(){
