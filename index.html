@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b1f3a">
+<title>Massi Run</title>
+<meta name="claude:search" content="Endless runner a tre corsie per telefono: scorri per cambiare corsia, saltare e scivolare, raccogli monete e scappa da un inseguitore. Grafica cartoon colorata con classifica dei punteggi a fine partita.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1b1f3a;--ink:#fff;--acc:#ffcc29;--red:#e8433a;--panel:rgba(20,22,48,.92)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
+#wrap{position:fixed;inset:0;display:flex;justify-content:center;align-items:center}
+canvas{display:block;height:100%;max-width:100%;aspect-ratio:9/16;background:#87c8ff}
+.hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 10px) 14px 0;pointer-events:none;font-family:'Lilita One',sans-serif;font-size:24px;text-shadow:0 2px 0 #0006}
+.hud .coins{color:var(--acc)}
+.pw{position:absolute;top:calc(env(safe-area-inset-top) + 46px);left:14px;font-weight:800;font-size:14px;pointer-events:none;text-shadow:0 1px 2px #000}
+.banner{position:absolute;top:28%;left:0;right:0;text-align:center;font-family:'Lilita One',sans-serif;font-size:34px;color:var(--acc);text-shadow:0 3px 0 #0008;opacity:0;transition:opacity .3s;pointer-events:none;padding:0 20px}
+.banner.on{opacity:1}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:var(--panel);text-align:center}
+.screen.on{display:flex}
+h1{font-family:'Lilita One',sans-serif;font-size:52px;line-height:1.05;color:var(--acc);text-shadow:0 4px 0 #0008}
+h2{font-family:'Lilita One',sans-serif;font-size:34px;line-height:1.05}
+p.sub{max-width:320px;opacity:.9}
+input{font:800 18px Nunito,sans-serif;padding:12px 16px;border-radius:14px;border:3px solid var(--acc);background:#fff;color:#1b1f3a;width:min(300px,85vw);text-align:center}
+button{font:22px 'Lilita One',sans-serif;padding:14px 34px;border-radius:16px;border:0;background:var(--acc);color:#1b1f3a;box-shadow:0 5px 0 #b38a00;cursor:pointer;min-width:220px}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #b38a00}
+button.ghost{background:transparent;color:#fff;box-shadow:none;border:2px solid #fff6;font-size:17px;padding:10px 20px}
+.how{font-size:14px;opacity:.85;max-width:320px}
+ol.lb{list-style:none;width:min(340px,90vw);max-height:42vh;overflow:auto;text-align:left;background:#0003;border-radius:14px;padding:6px}
+ol.lb li{display:flex;gap:10px;padding:7px 10px;border-radius:10px;font-weight:800}
+ol.lb li .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ol.lb li.me{background:var(--acc);color:#1b1f3a}
+.big{font-family:'Lilita One',sans-serif;font-size:56px;color:var(--acc);line-height:1}
+.title{font-weight:800;font-size:18px}
+.note{font-size:12px;opacity:.6}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div class="hud"><span id="score">0</span><span class="coins" id="coins">€ 0</span></div>
+  <div class="pw" id="pw"></div>
+  <div class="banner" id="banner"></div>
+
+  <div class="screen on" id="sName">
+    <h1>Massi Run</h1>
+    <p class="sub">Il dottore è in fuga. Scappa dal clochard, raccogli i soldi e arriva alla laurea.</p>
+    <input id="name" maxlength="16" placeholder="Il tuo nome" autocomplete="off">
+    <button id="bStart">Gioca</button>
+    <p class="how">Scorri a sinistra e destra per cambiare corsia, in su per saltare, in giù per scivolare.</p>
+    <button class="ghost" id="bLb1">Classifica</button>
+  </div>
+
+  <div class="screen" id="sOver">
+    <h2 id="overMsg">Preso!</h2>
+    <div class="big" id="finalScore">0</div>
+    <div class="title" id="finalTitle"></div>
+    <ol class="lb" id="lb"></ol>
+    <button id="bRetry">Riprova</button>
+    <button class="ghost" id="bChange">Cambia nome</button>
+    <p class="note" id="lbNote"></p>
+  </div>
+
+  <div class="screen" id="sLb">
+    <h2>Classifica</h2>
+    <ol class="lb" id="lb2"></ol>
+    <button class="ghost" id="bBack">Indietro</button>
+  </div>
+</div>
+
+<script>
+{
+/* ===== Classifica: per ora locale, poi Supabase =====
+   Compila SUPABASE_URL e SUPABASE_KEY per la classifica online condivisa. */
+const SUPABASE_URL = 'https://cxgupqnfcynkvzeocblz.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_CltXvVor3MViwBfcwbC5ZA_mM37Eq_O';
+const online = !!(SUPABASE_URL && SUPABASE_KEY);
+const LB = {
+  async submit(name, score){
+    if(online){
+      await fetch(SUPABASE_URL+'/rest/v1/rpc/submit_score',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_name:name,p_score:score})});
+      return;
+    }
+    const all = LB.local(); const k = name.toLowerCase();
+    if(!all[k] || all[k].score < score) all[k] = {name, score};
+    try{localStorage.setItem('massi_lb', JSON.stringify(all))}catch(e){}
+  },
+  async top(){
+    if(online){
+      const r = await fetch(SUPABASE_URL+'/rest/v1/scores?select=name,score&order=score.desc&limit=50',{headers:{apikey:SUPABASE_KEY}});
+      return r.ok ? r.json() : [];
+    }
+    return Object.values(LB.local()).sort((a,b)=>b.score-a.score).slice(0,50);
+  },
+  local(){try{return JSON.parse(localStorage.getItem('massi_lb'))||{}}catch(e){return {}}}
+};
+
+/* ===== Immagini personalizzabili (assets/) ===== */
+const img = s => { const i = new Image(); i.ok = false; i.onload = () => i.ok = true; i.src = s; return i; };
+const IMG = { massi: img('assets/massi.png'), clochard: img('assets/clochard.png'), watch: img('assets/watch.png') };
+
+/* ===== Setup ===== */
+const cv = document.getElementById('c'), cx = cv.getContext('2d');
+let W, H, DPR;
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  const r = cv.getBoundingClientRect();
+  W = r.width; H = r.height;
+  cv.width = W*DPR; cv.height = H*DPR;
+  cx.setTransform(DPR,0,0,DPR,0,0);
+}
+addEventListener('resize', resize);
+
+const $ = id => document.getElementById(id);
+const scoreEl = $('score'), coinsEl = $('coins'), pwEl = $('pw'), bannerEl = $('banner');
+
+/* ===== Mondo ===== */
+// Prospettiva: z = distanza davanti al giocatore (0 = giocatore). p(z) = scala.
+const D = 9, FAR = 60;
+const P = z => 1/(1 + z/D);
+const horizon = () => H*0.30, ground = () => H*0.86, laneW = () => W*0.30;
+const sx = (lane, z) => W/2 + lane*laneW()*P(z);
+const sy = z => horizon() + (ground()-horizon())*P(z);
+
+const OBST = [
+  // kind: low = salta, high = scivola, block = cambia corsia
+  {kind:'low',  name:'Libri',        color:'#c0392b'},
+  {kind:'low',  name:'Transenna',    color:'#ff7a00'},
+  {kind:'low',  name:'Monopattino',  color:'#27ae60'},
+  {kind:'high', name:'Piccioni',     color:'#7f8c8d'},
+  {kind:'high', name:'ESAME!',       color:'#8e44ad'},
+  {kind:'block',name:'Prof',         color:'#34495e'},
+  {kind:'block',name:'Vigile',       color:'#2c3e8f'},
+  {kind:'block',name:'Bus',          color:'#d35400'}
+];
+const MILES = [
+  [500,  'Il clochard ti ha visto!', 0],
+  [1000, 'Fuga in centro', 1],
+  [2000, 'Verso la sessione', 2],
+  [3500, 'Discussione della tesi', 3],
+  [5000, 'DOTTORE!', 4]
+];
+const THEMES = [
+  {sky:['#87c8ff','#d7eeff'], side:'#7fbf5a', road:'#8a8f99', line:'#fff'},
+  {sky:['#ffb36b','#ffe3b8'], side:'#c9a27a', road:'#6f6a72', line:'#ffe66d'},
+  {sky:['#7bd1c9','#e2fbf6'], side:'#4f9e6e', road:'#9a9488', line:'#fff'},
+  {sky:['#6b5ca8','#c9b8ff'], side:'#5a4a8a', road:'#5c5670', line:'#ffcc29'},
+  {sky:['#1b1f3a','#e8433a'], side:'#2a2f5a', road:'#3a3f6a', line:'#ffcc29'}
+];
+const TITLES = [[0,'Matricola'],[400,'Fuoricorso'],[1000,'Stagista'],[2000,'Analista'],[3500,'Manager'],[5000,'CEO'],[8000,'Governatore della BCE']];
+
+let S; // stato partita
+function reset(){
+  S = {
+    run:false, t:0, dist:0, speed:14, coins:0, score:0,
+    lane:0, laneX:0, jump:0, vy:0, slide:0,
+    objs:[], spawnZ:25, theme:0, mile:0,
+    shield:0, magnet:0, chaser:0.15, over:false, deadT:0, confetti:[]
+  };
+}
+reset();
+
+function spawnRow(z){
+  // garantisce sempre almeno una corsia libera
+  const lanes = [-1,0,1].sort(()=>Math.random()-.5);
+  const nObs = Math.random() < Math.min(.65, .25 + S.dist/6000) ? 2 : 1;
+  for(let i=0;i<nObs;i++){
+    let o = OBST[Math.floor(Math.random()*OBST.length)];
+    if(nObs===2 && i===1 && o.kind==='block') o = OBST[Math.floor(Math.random()*5)];
+    S.objs.push({t:'obs', lane:lanes[i], z, o});
+  }
+  const free = lanes[2];
+  const r = Math.random();
+  if(r < .06) S.objs.push({t:'pw', lane:free, z, p:'shield'});
+  else if(r < .11) S.objs.push({t:'pw', lane:free, z, p:'magnet'});
+  else for(let k=0;k<5;k++) S.objs.push({t:'coin', lane:free, z:z+k*1.6, y: 0});
+}
+
+/* ===== Input ===== */
+let tStart = null;
+cv.addEventListener('touchstart', e => { const t = e.changedTouches[0]; tStart = {x:t.clientX, y:t.clientY}; }, {passive:true});
+cv.addEventListener('touchend', e => {
+  if(!tStart) return;
+  const t = e.changedTouches[0], dx = t.clientX - tStart.x, dy = t.clientY - tStart.y;
+  tStart = null;
+  if(Math.max(Math.abs(dx),Math.abs(dy)) < 24) return;
+  if(Math.abs(dx) > Math.abs(dy)) move(dx>0 ? 1 : -1); else (dy<0 ? jump() : slide());
+}, {passive:true});
+addEventListener('keydown', e => {
+  if(!S.run) return;
+  if(e.key==='ArrowLeft'||e.key==='a') move(-1);
+  if(e.key==='ArrowRight'||e.key==='d') move(1);
+  if(e.key==='ArrowUp'||e.key==='w'||e.key===' ') jump();
+  if(e.key==='ArrowDown'||e.key==='s') slide();
+});
+function move(d){ if(S.run) S.lane = Math.max(-1, Math.min(1, S.lane + d)); }
+function jump(){ if(S.run && S.jump<=0.01){ S.vy = 11; S.slide = 0; } }
+function slide(){ if(!S.run) return; S.slide = 0.7; if(S.jump>0) S.vy = -18; }
+
+/* ===== Loop ===== */
+let last = 0;
+function loop(ts){
+  const dt = Math.min(0.05, (ts - last)/1000 || 0); last = ts;
+  update(dt); draw();
+  requestAnimationFrame(loop);
+}
+
+function update(dt){
+  if(S.over){ S.deadT += dt; updConfetti(dt); return; }
+  if(!S.run){ S.t += dt; updConfetti(dt); return; }
+  S.t += dt;
+  S.speed = Math.min(34, 14 + S.dist/220);
+  const dz = S.speed*dt;
+  S.dist += dz;
+  S.laneX += (S.lane - S.laneX) * Math.min(1, dt*14);
+  // salto
+  if(S.jump>0 || S.vy>0){ S.vy -= 32*dt; S.jump = Math.max(0, S.jump + S.vy*dt); if(S.jump===0) S.vy = 0; }
+  if(S.slide>0) S.slide -= dt;
+  if(S.shield>0) S.shield -= dt;
+  if(S.magnet>0) S.magnet -= dt;
+  S.chaser = Math.max(0, S.chaser - dt*0.12);
+
+  // spawn
+  S.spawnZ -= dz;
+  while(S.spawnZ < FAR){ spawnRow(S.spawnZ + 0); S.spawnZ += Math.max(9, 16 - S.dist/600); }
+
+  // oggetti
+  for(const o of S.objs){
+    o.z -= dz;
+    if(o.t==='coin' && S.magnet>0 && o.z < 14 && o.z > -1){ o.lane += (S.laneX - o.lane)*Math.min(1,dt*8); }
+    if(o.hit || o.z > 1 || o.z < -1) continue;
+    const same = Math.abs(o.lane - S.laneX) < 0.45;
+    if(!same) continue;
+    if(o.t==='coin'){ if(S.jump < 2.2){ o.hit = true; S.coins++; } }
+    else if(o.t==='pw'){ o.hit = true; if(o.p==='shield') S.shield = 6; else S.magnet = 8; }
+    else if(o.t==='obs'){
+      const k = o.o.kind;
+      const ok = (k==='low' && S.jump>0.9) || (k==='high' && S.slide>0);
+      if(!ok){
+        o.hit = true;
+        if(S.shield>0){ S.shield = 0; }
+        else if(S.chaser > 0.2 || k==='block'){ gameOver(); return; }
+        else { S.chaser = 1; flash('Attento, ti sta raggiungendo!'); }
+      }
+    }
+  }
+  S.objs = S.objs.filter(o => o.z > -3 && !(o.hit && o.t!=='obs'));
+
+  S.score = Math.floor(S.dist) + S.coins*10;
+  // traguardi
+  while(S.mile < MILES.length && S.dist >= MILES[S.mile][0]){
+    const m = MILES[S.mile]; flash(m[1]); S.theme = m[2]; S.mile++;
+    if(m[2]===4) boom();
+  }
+  scoreEl.textContent = S.score;
+  coinsEl.textContent = '€ ' + S.coins;
+  pwEl.textContent = (S.shield>0 ? 'Borsa di studio ' + Math.ceil(S.shield) + 's  ' : '') + (S.magnet>0 ? 'Smartwatch ' + Math.ceil(S.magnet) + 's' : '');
+  updConfetti(dt);
+}
+
+let flashT;
+function flash(txt){ bannerEl.textContent = txt; bannerEl.classList.add('on'); clearTimeout(flashT); flashT = setTimeout(()=>bannerEl.classList.remove('on'), 1800); }
+function boom(){ for(let i=0;i<120;i++) S.confetti.push({x:Math.random()*W, y:-Math.random()*H*.5, vx:(Math.random()-.5)*60, vy:80+Math.random()*120, c:['#ffcc29','#e8433a','#27ae60','#3498db','#fff'][i%5], r:Math.random()*6}); }
+function updConfetti(dt){ for(const c of S.confetti){ c.x += c.vx*dt; c.y += c.vy*dt; c.r += dt*5; } S.confetti = S.confetti.filter(c => c.y < H+20); }
+
+/* ===== Disegno ===== */
+function draw(){
+  if(!W) resize();
+  const th = THEMES[S.theme], hy = horizon(), gy = ground();
+  // cielo
+  const g = cx.createLinearGradient(0,0,0,hy); g.addColorStop(0, th.sky[0]); g.addColorStop(1, th.sky[1]);
+  cx.fillStyle = g; cx.fillRect(0,0,W,hy+1);
+  drawSkyline(hy, th);
+  // terreno
+  cx.fillStyle = th.side; cx.fillRect(0,hy,W,H-hy);
+  // strada (trapezio)
+  const zN = FAR, zF = -1.5;
+  const roadEdge = (side, z) => W/2 + side*1.55*laneW()*P(z);
+  cx.fillStyle = th.road;
+  cx.beginPath(); cx.moveTo(roadEdge(-1,zN), sy(zN)); cx.lineTo(roadEdge(1,zN), sy(zN)); cx.lineTo(roadEdge(1,zF), sy(zF)); cx.lineTo(roadEdge(-1,zF), sy(zF)); cx.fill();
+  // linee corsia tratteggiate
+  cx.fillStyle = th.line;
+  const off = S.dist % 4;
+  for(const side of [-.5,.5]) for(let z = -off; z < FAR; z += 4){
+    const z2 = z + 2; if(z2 < zF) continue;
+    const a = Math.max(z, zF);
+    const w1 = 6*P(a), w2 = 6*P(z2);
+    cx.beginPath();
+    cx.moveTo(W/2 + side*laneW()*P(a) - w1/2, sy(a)); cx.lineTo(W/2 + side*laneW()*P(a) + w1/2, sy(a));
+    cx.lineTo(W/2 + side*laneW()*P(z2) + w2/2, sy(z2)); cx.lineTo(W/2 + side*laneW()*P(z2) - w2/2, sy(z2));
+    cx.fill();
+  }
+  // oggetti lontano -> vicino
+  const list = S.objs.filter(o => !o.hit || o.t==='obs').sort((a,b)=>b.z-a.z);
+  for(const o of list){ if(o.z < 0.2) continue; drawObj(o); }
+  drawPlayer();
+  for(const o of list){ if(o.z >= 0.2) continue; drawObj(o); }
+  drawChaser();
+  for(const c of S.confetti){ cx.fillStyle = c.c; cx.save(); cx.translate(c.x,c.y); cx.rotate(c.r); cx.fillRect(-4,-2,8,4); cx.restore(); }
+}
+
+function drawSkyline(hy, th){
+  cx.fillStyle = 'rgba(0,0,0,.12)';
+  const sc = (S.dist*0.5) % 80;
+  for(let i=-1;i<W/40+2;i++){
+    const h = 20 + ((i*37 + Math.floor(S.dist/160)*13) % 50 + 50) % 50;
+    cx.fillRect(i*40 - sc*0.2, hy - h, 34, h);
+  }
+}
+
+function rr(x,y,w,h,r){ cx.beginPath(); cx.roundRect ? cx.roundRect(x,y,w,h,r) : cx.rect(x,y,w,h); }
+
+function drawObj(o){
+  const p = P(o.z), x = sx(o.lane, o.z), y = sy(o.z), u = laneW()*p; // u = larghezza corsia a quella distanza
+  if(o.t==='coin'){
+    const yy = y - u*0.28 - Math.sin(S.t*6 + o.z)*u*0.03;
+    cx.fillStyle = '#ffcc29'; cx.strokeStyle = '#b38a00'; cx.lineWidth = Math.max(1, u*0.03);
+    cx.beginPath(); cx.ellipse(x, yy, u*0.12*Math.abs(Math.cos(S.t*4+o.z)) + u*0.02, u*0.12, 0, 0, 7); cx.fill(); cx.stroke();
+    if(u>40){ cx.fillStyle='#b38a00'; cx.font = `bold ${u*0.13}px Nunito`; cx.textAlign='center'; cx.textBaseline='middle'; cx.fillText('€', x, yy+1); }
+    return;
+  }
+  if(o.t==='pw'){
+    const yy = y - u*0.35 - Math.sin(S.t*4)*u*0.05;
+    cx.fillStyle = o.p==='shield' ? '#3498db' : '#222';
+    cx.beginPath(); cx.arc(x, yy, u*0.17, 0, 7); cx.fill();
+    cx.strokeStyle = '#fff'; cx.lineWidth = Math.max(1,u*0.025); cx.stroke();
+    if(o.p==='magnet' && IMG.watch.ok){ cx.drawImage(IMG.watch, x-u*.12, yy-u*.12, u*.24, u*.24); }
+    else { cx.fillStyle='#fff'; cx.font = `${u*0.15}px 'Lilita One'`; cx.textAlign='center'; cx.textBaseline='middle'; cx.fillText(o.p==='shield' ? 'B' : 'W', x, yy+1); }
+    return;
+  }
+  const k = o.o.kind, w = u*0.86;
+  cx.fillStyle = o.o.color; cx.strokeStyle = 'rgba(0,0,0,.35)'; cx.lineWidth = Math.max(1, u*0.02);
+  // ombra
+  cx.fillStyle = 'rgba(0,0,0,.2)'; cx.beginPath(); cx.ellipse(x, y, w*0.5, u*0.06, 0, 0, 7); cx.fill();
+  cx.fillStyle = o.o.color;
+  if(k==='low'){
+    const h = u*0.32; rr(x-w/2, y-h, w, h, u*0.05); cx.fill(); cx.stroke();
+    cx.fillStyle = 'rgba(255,255,255,.85)'; for(let i=0;i<3;i++) cx.fillRect(x-w/2 + w*(0.1+i*0.3), y-h*0.65, w*0.2, h*0.18);
+  } else if(k==='high'){
+    const top = u*1.25, bar = u*0.3;
+    cx.fillStyle = '#555'; cx.fillRect(x-w/2, y-top, u*0.05, top); cx.fillRect(x+w/2-u*0.05, y-top, u*0.05, top);
+    cx.fillStyle = o.o.color; rr(x-w/2, y-top, w, bar, u*0.04); cx.fill(); cx.stroke();
+  } else {
+    const h = u*1.15; rr(x-w/2, y-h, w, h, u*0.1); cx.fill(); cx.stroke();
+    cx.fillStyle = 'rgba(255,255,255,.75)'; rr(x-w*0.35, y-h*0.85, w*0.7, h*0.3, u*0.04); cx.fill();
+  }
+  if(u > 36){
+    cx.fillStyle = '#fff'; cx.font = `${Math.max(10,u*0.13)}px 'Lilita One'`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    const ly = k==='low' ? y - u*0.45 : k==='high' ? y - u*1.1 : y - u*0.45;
+    cx.lineWidth = 3; cx.strokeStyle = 'rgba(0,0,0,.55)'; cx.strokeText(o.o.name, x, ly); cx.fillText(o.o.name, x, ly);
+  }
+}
+
+function drawPerson(x, y, u, opt){
+  // opt: {body, face(img), slide, run, crown, skin}
+  const bob = opt.run ? Math.sin(S.t*18)*u*0.03 : 0;
+  const hgt = opt.slide ? 0.55 : 1;
+  const legA = opt.run ? Math.sin(S.t*18)*0.6 : 0;
+  cx.lineCap = 'round';
+  // ombra
+  cx.fillStyle = 'rgba(0,0,0,.25)'; cx.beginPath(); cx.ellipse(x, opt.groundY, u*0.22, u*0.05, 0, 0, 7); cx.fill();
+  const hip = y - u*0.42*hgt + bob;
+  // gambe
+  cx.strokeStyle = '#2d3561'; cx.lineWidth = u*0.09;
+  if(!opt.slide){
+    cx.beginPath(); cx.moveTo(x-u*0.06, hip); cx.lineTo(x-u*0.06 + Math.sin(legA)*u*0.12, y); cx.stroke();
+    cx.beginPath(); cx.moveTo(x+u*0.06, hip); cx.lineTo(x+u*0.06 - Math.sin(legA)*u*0.12, y); cx.stroke();
+  } else {
+    cx.beginPath(); cx.moveTo(x, hip); cx.lineTo(x+u*0.25, y-u*0.04); cx.stroke();
+  }
+  // corpo
+  const sh = hip - u*0.38*hgt;
+  cx.fillStyle = opt.body; rr(x-u*0.15, sh, u*0.3, hip-sh+u*0.04, u*0.08); cx.fill();
+  // braccia
+  cx.strokeStyle = opt.body; cx.lineWidth = u*0.08;
+  cx.beginPath(); cx.moveTo(x-u*0.15, sh+u*0.06); cx.lineTo(x-u*0.26, sh+u*0.22 - legA*u*0.06); cx.stroke();
+  cx.beginPath(); cx.moveTo(x+u*0.15, sh+u*0.06); cx.lineTo(x+u*0.26, sh+u*0.22 + legA*u*0.06); cx.stroke();
+  // testa
+  const hr = u*0.17, hcY = sh - hr*0.9;
+  if(opt.face && opt.face.ok){
+    cx.save(); cx.beginPath(); cx.arc(x, hcY, hr, 0, 7); cx.clip();
+    cx.drawImage(opt.face, x-hr, hcY-hr, hr*2, hr*2); cx.restore();
+  } else {
+    cx.fillStyle = opt.skin; cx.beginPath(); cx.arc(x, hcY, hr, 0, 7); cx.fill();
+    cx.fillStyle = opt.hair; cx.beginPath(); cx.arc(x, hcY - hr*0.15, hr*1.02, Math.PI*1.05, Math.PI*1.95); cx.fill();
+  }
+  if(opt.beard){ cx.fillStyle = opt.beard; cx.beginPath(); cx.arc(x, hcY+hr*0.35, hr*0.75, 0, Math.PI); cx.fill(); }
+  if(opt.crown){
+    cx.strokeStyle = '#3fae49'; cx.lineWidth = u*0.035;
+    cx.beginPath(); cx.arc(x, hcY, hr*1.08, Math.PI*1.1, Math.PI*1.9); cx.stroke();
+    cx.fillStyle = '#3fae49';
+    for(let i=0;i<6;i++){ const a = Math.PI*(1.12 + i*0.15); cx.beginPath(); cx.ellipse(x+Math.cos(a)*hr*1.1, hcY+Math.sin(a)*hr*1.1, u*0.035, u*0.018, a, 0, 7); cx.fill(); }
+  }
+  if(opt.shield){ cx.strokeStyle = 'rgba(52,152,219,.8)'; cx.lineWidth = u*0.03; cx.beginPath(); cx.arc(x, (hcY+y)/2, u*0.6, 0, 7); cx.stroke(); }
+}
+
+function drawPlayer(){
+  const u = laneW(), x = W/2 + S.laneX*u*P(0), gy = sy(0);
+  const y = gy - S.jump*u*0.18;
+  drawPerson(x, y, u, {body:'#e8433a', face:IMG.massi, slide:S.slide>0, run:S.run && S.jump<=0, crown:true, skin:'#f2c79b', hair:'#3a2418', groundY:gy, shield:S.shield>0});
+}
+
+function drawChaser(){
+  // il clochard: vicino quando sei in pericolo, all'inizio e quando ti prende
+  let k = S.over ? 1 : S.run ? S.chaser : 0.6;
+  if(k <= 0.02) return;
+  const u = laneW()*1.1, z = -1.4 + (1-k)*-2.5;
+  const x = W/2 + S.laneX*laneW()*P(0)*0.9 + (S.over? 0 : Math.sin(S.t*3)*u*0.08);
+  const gy = sy(z) + (S.over ? -Math.min(1,S.deadT*3)*laneW()*0.25 : 0);
+  drawPerson(x, gy, u, {body:'#6b5a3e', face:IMG.clochard, run:true, skin:'#d8a979', hair:'#777', beard:'#8a8a8a', groundY:gy});
+}
+
+/* ===== Schermate ===== */
+const scr = id => { for(const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id===id); };
+let NAME = '';
+try{ NAME = localStorage.getItem('massi_name') || ''; }catch(e){}
+$('name').value = NAME;
+
+function start(){
+  const n = $('name').value.trim().slice(0,16);
+  if(!n){ $('name').focus(); $('name').style.borderColor = '#e8433a'; return; }
+  NAME = n; try{ localStorage.setItem('massi_name', n); }catch(e){}
+  reset(); S.run = true; scr('none'); flash('Scappa!');
+}
+function titleFor(s){ let t = TITLES[0][1]; for(const [m,n] of TITLES) if(s >= m) t = n; return t; }
+
+async function gameOver(){
+  S.run = false; S.over = true; S.deadT = 0;
+  const sc = S.score;
+  $('finalScore').textContent = sc;
+  $('finalTitle').textContent = 'Titolo: ' + titleFor(sc);
+  $('overMsg').textContent = ['Preso!','Ti ha raggiunto!','Il clochard vince'][Math.floor(Math.random()*3)];
+  setTimeout(()=>scr('sOver'), 700);
+  $('lb').innerHTML = '<li>Caricamento…</li>';
+  try{ await LB.submit(NAME, sc); }catch(e){}
+  renderLb($('lb'));
+}
+async function renderLb(el){
+  let rows = [];
+  try{ rows = await LB.top(); }catch(e){}
+  el.textContent = '';
+  if(!rows.length){ const li = document.createElement('li'); li.textContent = 'Ancora nessun punteggio'; el.append(li); }
+  rows.forEach((r,i) => {
+    const li = document.createElement('li');
+    if(r.name.toLowerCase() === NAME.toLowerCase()) li.className = 'me';
+    const a = document.createElement('span'); a.textContent = (i+1) + '.';
+    const b = document.createElement('span'); b.className = 'n'; b.textContent = r.name;
+    const c = document.createElement('span'); c.textContent = r.score;
+    li.append(a,b,c); el.append(li);
+  });
+  const me = el.querySelector('.me'); if(me) me.scrollIntoView({block:'nearest'});
+  $('lbNote').textContent = online ? '' : 'Classifica di prova: per ora resta solo su questo telefono.';
+}
+
+$('bStart').addEventListener('click', start);
+$('name').addEventListener('keydown', e => { if(e.key==='Enter') start(); });
+$('bRetry').addEventListener('click', () => { reset(); S.run = true; scr('none'); });
+$('bChange').addEventListener('click', () => { reset(); scr('sName'); });
+$('bLb1').addEventListener('click', () => { scr('sLb'); renderLb($('lb2')); });
+$('bBack').addEventListener('click', () => scr('sName'));
+
+resize();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
