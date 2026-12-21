@@ -1190,6 +1190,16 @@ function animToon(J, dt, st){
   if(J.ribbons) J.ribbons.forEach((r,i) => { r.rotation.x = 0.9 + Math.sin(ph*1.4 + i)*0.25; });
   if(J.flies) J.flies.children.forEach((f,i) => { const a = ph*0.8*(1 + i*0.2) + f.userData.ph; f.position.set(Math.cos(a)*0.55, Math.sin(a*1.7)*0.2, Math.sin(a)*0.5); });
 }
+// bolla dello scudo (borsa di studio): bordo luminoso, centro trasparente
+const shieldMat = new THREE.ShaderMaterial({ transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, uniforms:{t:{value:0}, a:{value:1}},
+  vertexShader:'varying vec3 vN; varying vec3 vV; varying float vY; void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); vY = position.y; gl_Position = projectionMatrix*mv; }',
+  fragmentShader:'uniform float t; uniform float a; varying vec3 vN; varying vec3 vV; varying float vY; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.2); float band = 0.5 + 0.5*sin(vY*14.0 - t*5.0); vec3 c = mix(vec3(0.35,0.8,1.0), vec3(1.0,0.9,0.45), 0.25*band); gl_FragColor = vec4(c, (0.08 + 0.85*f + 0.06*band)*a); }' });
+const shieldFx = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), shieldMat); shieldFx.scale.set(1, 1, 1); shieldFx.renderOrder = 5; scene.add(shieldFx);
+shieldFx.geometry.scale(1.05, 1.55, 1.05);
+// onde magnetiche (calamita): anelli che si allargano da Massi
+const magFx = new THREE.Group(); scene.add(magFx);
+for(let i=0;i<4;i++){ const rg = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 6, 56), new THREE.MeshBasicMaterial({color:0x6ab0ff, transparent:true, opacity:.6, depthWrite:false, blending:THREE.AdditiveBlending})); rg.rotation.x = Math.PI/2; magFx.add(rg); }
+for(let i=0;i<3;i++){ const arc = new THREE.Mesh(new THREE.TorusGeometry(0.7 + i*0.35, 0.03, 6, 40, Math.PI*0.7), new THREE.MeshBasicMaterial({color:0x9fd0ff, transparent:true, opacity:.5, depthWrite:false, blending:THREE.AdditiveBlending})); arc.rotation.z = Math.PI*0.15; magFx.add(arc); }
 const massi = toon({style:'massi', suit:true, top:0x24335a, lapel:0x1e2b4c, pants:0x1c2030, shoe:0x0e0e10, skin:HEADS.massi.skin, tie:0xc0222c, crown:true, scroll:true});
 massi.ribbons = massi.crown.userData.rib; scene.add(massi.root);
 const cloch = toon({style:'jacky', parka:true, long:true, top:0x56663f, pants:0x5a5a48, shoe:0x6a4a2e, shoeRough:0.85, boots:true, patches:true, gloves:true, skin:HEADS.jacky.skin});
@@ -1555,7 +1565,7 @@ function reset(){
   clearObjs(); { const el = document.getElementById('mayo'); if(el){ el.innerHTML = ''; el.style.opacity = '0'; } }
   S = { run:false, paused:false, over:false, t:0, dist:0, speed:13.5, coins:0, score:0,
         lane:0, x:0, y:0, vy:0, slide:0, spawnZ:-30, theme:0, themeT:1, prevTheme:0, mile:0,
-        shield:0, magnet:0, fly:0, noSpawn:0, flyCoin:0, skipRows:0, miliCd:0, donCd:0, lastFree:0, chaser:0.45, gl:0, glGap:2.5, gnd:0, camY:4.7, cgl:0, cglGap:1, deadT:0, shake:0, tramT:3, lastLane:0 };
+        shield:0, magnet:0, fly:0, noSpawn:0, flyCoin:0, skipRows:0, miliCd:0, donCd:0, lastFree:0, landT:0, inv:0, chaser:0.45, gl:0, glGap:2.5, gnd:0, camY:4.7, cgl:0, cglGap:1, deadT:0, shake:0, tramT:3, lastLane:0 };
   applyTheme(0, 1);
 }
 
@@ -1680,14 +1690,15 @@ function update(dt){
     S.gnd = groundAt();
     if(S.fly > 0){ // in volo col Ciao Pollo!
       S.fly -= dt; S.vy = 0; S.y += (FLY_Y - S.y)*Math.min(1, dt*3.5);
-      if(S.fly <= 0){ S.fly = 0; flash('Atterraggio!'); }
+      if(S.fly <= 0){ S.fly = 0; S.landT = 1.2; flash('Atterraggio!'); }
     }
     else if(S.y > S.gnd + 0.001 || S.vy > 0){ S.vy -= 26*dt; S.y += S.vy*dt; if(S.y <= S.gnd){ S.y = S.gnd; S.vy = 0; } }
     else { S.y = S.gnd; S.vy = 0; }
     if(S.slide > 0) S.slide -= dt;
-    if(S.shield > 0) S.shield -= dt;
     if(S.magnet > 0) S.magnet -= dt;
     if(S.noSpawn > 0) S.noSpawn -= dt;
+    if(S.landT > 0 && S.y <= S.gnd + 0.05) S.landT = 0;   // toccata terra
+    if(S.inv > 0) S.inv -= dt;
     S.miliCd -= dt; S.donCd -= dt;
     S.chaser = Math.max(0, S.chaser - dt*0.13);
     S.spawnZ += dz;
@@ -1722,10 +1733,10 @@ function update(dt){
     const dzp = Math.abs(m.position.z - 0);
     const sameLane = o.all || Math.abs(m.position.x - S.x) < 0.95;
     if(o.t === 'coin'){
-      if(dzp < 0.7 && sameLane && Math.abs((S.y + 1) - m.position.y) < 1.3){ o.done = true; S.coins++; SFX.coin(); burst(m.position, 0xffcf3a, 6); scene.remove(m); objs.splice(i,1); }
+      if(dzp < 0.7 && sameLane && Math.abs((S.y + 1) - m.position.y) < 1.3){ o.done = true; S.coins += S.shield > 0 ? 5 : 1; SFX.coin(); burst(m.position, S.shield > 0 ? 0x8fe8ff : 0xffcf3a, S.shield > 0 ? 10 : 6); scene.remove(m); objs.splice(i,1); }
     } else if(o.t === 'pw'){
       if(dzp < 0.9 && sameLane && Math.abs((S.y + 1) - m.position.y) < 1.6 && !(o.p === 'fly' && (S.fly > 0 || S.noSpawn > 0))){ o.done = true; SFX.pw(); burst(m.position, o.p === 'shield' ? 0xffcf3a : 0x6ab0ff, 16);
-        if(o.p === 'shield'){ S.shield = 7; flash('Borsa di studio!'); }
+        if(o.p === 'shield'){ S.shield = 1; flash('Borsa di studio! Monete x5'); }
         else if(o.p === 'fly'){ S.fly = 5; S.flyCoin = 0; S.slide = 0; S.noSpawn = Math.max(0, 8 - Math.abs(SPAWN_Z)/S.speed); flash('Ciao Pollo! Si vola!');
           // pioggia di monete in cielo su tutte e tre le corsie per tutta la durata del volo
           const addC = (x, zc) => { const c = coin(); c.position.set(x, FLY_Y + 1, zc); scene.add(c); objs.push({t:'coin', lane:Math.round(x/LX), mesh:c}); };
@@ -1745,11 +1756,11 @@ function update(dt){
           for(let q=objs.length-1;q>=0;q--){ const oq = objs[q]; if(oq.t === 'obs' && oq.mesh.position.z < -5*S.speed){ scene.remove(oq.mesh); objs.splice(q,1); if(q < i) i--; } } }
         else { S.magnet = 9; flash('Smartwatch: calamita!'); }
         scene.remove(m); objs.splice(i,1); }
-    } else if(dzp < o.depth/2 + 0.35 && sameLane){
+    } else if(dzp < o.depth/2 + 0.35 && sameLane && !(S.fly > 0 || S.landT > 0 || S.inv > 0)){
       const ok = o.bus ? (S.y >= BUS_ROOF - 0.45 || o.rampRide) : (o.kind === 'low' && S.y > 0.9) || (o.kind === 'high' && (S.slide > 0 || S.y > 2.4)) || (o.kind === 'block' && S.y > 2.5) || (o.kind === 'giant' && S.slide > 0);
       if(!ok){
         o.done = true; S.shake = 0.35; SFX.hit();
-        if(S.shield > 0){ S.shield = 0; burst(m.position, 0xffcf3a, 20); m.visible = false; flash('Salvato dalla borsa di studio!'); }
+        if(S.shield > 0){ S.shield = 0; S.inv = 0.9; burst(m.position, 0x8fe8ff, 26); m.visible = false; flash('Lo scudo ti ha salvato!'); }
         else if(o.kind === 'block' || S.chaser > 0.25){ gameOver(); return; }
         else { S.chaser = 1; m.visible = false; burst(m.position, 0xffffff, 14); flash('Jacky ti sta raggiungendo!'); }
       }
@@ -1766,6 +1777,10 @@ function update(dt){
   const lookM = (S.over || !running || S.gl > 0) ? (S.lane > 0 ? -1 : 1) : 0;
   animToon(massi, dt, {speed: S.over ? 0 : (running ? 9 + S.speed*0.25 : 6), air: running && S.y > S.gnd + 0.05, slide: running && S.slide > 0 && S.y <= S.gnd + 0.05, idle: S.over, look: lookM});
   massi.root.rotation.y += ((S.over ? Math.PI : 0) - massi.root.rotation.y)*Math.min(1, dt*6);
+  shieldFx.visible = S.shield > 0 || S.inv > 0;
+  if(shieldFx.visible){ shieldFx.position.set(S.x, S.y + 1.45, 0); const pl = 1 + Math.sin(S.t*6)*0.04; shieldFx.scale.set(pl, pl, pl); shieldMat.uniforms.t.value = S.t; shieldMat.uniforms.a.value = S.shield > 0 ? 1 : Math.max(0, S.inv)*(0.5 + 0.5*Math.sin(S.t*40)); }
+  magFx.visible = S.magnet > 0;
+  if(magFx.visible){ magFx.position.set(S.x, S.y + 1.1, 0); magFx.children.forEach((rg, i) => { const ph = (S.t*0.9 + i/magFx.children.length) % 1; rg.scale.setScalar(0.6 + ph*3.6); rg.material.opacity = 0.75*(1 - ph); }); }
   if(massi.crown) massi.crown.visible = !(S.shield > 0);
   massi.cap.visible = S.shield > 0;
   massi.watch.visible = S.magnet > 0;
@@ -1776,12 +1791,11 @@ function update(dt){
 
   // Jacky: vicino quando sei in pericolo
   let k = S.over ? 1 : running ? S.chaser : 0;
-  if(running && (S.fly > 0 || S.y > S.gnd + 1.5)) k = Math.max(k, 0.75);   // durante il volo Jacky resta a terra, dietro di te
-  const flyingNow = running && (S.fly > 0 || S.y > S.gnd + 1.5);
-  const cz = S.over ? 1.6 : flyingNow ? 0.8 : 2.0 + (1 - k)*5;   // in volo: Jacky corre a terra sotto di te, ben visibile
+  const flyingNow = running && (S.fly > 0 || S.landT > 0);         // solo il volo del Ciao Pollo!, non il salto
+  const cz = S.over ? 1.6 : 2.0 + (1 - k)*5;
   cloch.root.position.z += (cz - cloch.root.position.z)*Math.min(1, dt*(S.over ? 4 : 3));
   cloch.root.position.x += (S.x + (S.over ? 0.7 : (S.lane > 0 ? -1.1 : 1.1)) - cloch.root.position.x)*Math.min(1, dt*4);
-  cloch.root.visible = cloch.root.position.z < 4;
+  cloch.root.visible = cloch.root.position.z < 4 && !flyingNow;  // in volo Jacky sparisce, riappare all'atterraggio
   S.cgl -= dt; if(S.cgl < -S.cglGap){ S.cgl = 1.0; S.cglGap = 2 + Math.random()*2; }
   const lookC = (S.over || S.cgl > 0) ? (cloch.root.position.x > S.x ? -1 : 1) : 0;
   animToon(cloch, dt, {speed: S.over ? 3 : 9.5 + (running ? S.speed*0.25 : 0), idle:false, reach: true, look: lookC, amp: S.over ? 0.4 : 1});
@@ -1805,9 +1819,9 @@ function update(dt){
       if(mm[2] === 4) confetti();
     }
     scoreEl.textContent = S.score + ' PT';
-    coinsEl.textContent = '€ ' + S.coins;
+    coinsEl.textContent = '€ ' + S.coins + (S.shield > 0 ? '  x5' : '');
     const pw = [];
-    if(S.shield > 0) pw.push('🎓 Borsa di studio ' + Math.ceil(S.shield) + 's');
+    if(S.shield > 0) pw.push('🎓 Borsa di studio: scudo + monete x5');
     if(S.magnet > 0) pw.push('⌚ Smartwatch ' + Math.ceil(S.magnet) + 's');
     if(S.fly > 0) pw.push('🍔 Ciao Pollo! ' + Math.ceil(S.fly) + 's');
     const html = pw.map(t => '<div>' + t + '</div>').join('');
