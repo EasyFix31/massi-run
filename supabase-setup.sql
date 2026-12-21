@@ -11,6 +11,7 @@ alter table public.scores enable row level security;
 -- chiunque può leggere la classifica
 drop policy if exists "lettura pubblica" on public.scores;
 create policy "lettura pubblica" on public.scores for select using (true);
+grant select on public.scores to anon;
 
 -- si scrive solo tramite questa funzione, che tiene il punteggio migliore
 create or replace function public.submit_score(p_name text, p_score integer)
