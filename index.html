@@ -483,10 +483,10 @@ function capModel(){
 const gauss = d => Math.exp(-d*d);
 const HEADS = {
   // Massi: viso ovale e lungo, naso dritto e pronunciato, zigomi alti, grande sorriso con i denti, occhi che si stringono quando ride
-  massi: {apple:0.06, fold:0.03, jawDef:0.07, lip:0xc98478, eyeR:0.056, eyeX:0.33, sx:0.37, sy:0.54, sz:0.43, jaw:0.46, chin:0.12, cheek:0.05, nose:0.37, noseW:0.1, noseY:-0.12, brow:0.05, dbl:0,
+  massi: {photo:'assets/face_massi.png?v=2', apple:0.06, fold:0.03, jawDef:0.07, lip:0xc98478, eyeR:0.056, eyeX:0.33, sx:0.37, sy:0.54, sz:0.43, jaw:0.46, chin:0.12, cheek:0.05, nose:0.14, noseW:0.1, noseY:-0.12, brow:0.05, dbl:0,
           skin:0xf3c6a2, blush:0xf09a8a, stubble:null, hair:0x2e1c0e, eyes:0x4a2a16, lidUp:1.05, lidDn:-0.5, browArch:0.0, browT:0.03, smile:true},
   // Jacky: viso largo e pieno, mascella squadrata, naso largo, occhi socchiusi, baffetti sottili, barba di qualche giorno, ricci con frangetta
-  jacky: {apple:0.06, fold:0.02, jawDef:0.0, lip:0xb87068, eyeR:0.054, eyeX:0.33, angry:'mild', shout:false, beanie:true, sx:0.45, sy:0.48, sz:0.45, jaw:0.16, chin:0.05, cheek:0.08, nose:0.36, noseW:0.15, noseY:-0.09, brow:0.05, dbl:0.08,
+  jacky: {photo:'assets/face_jacky.png?v=2', apple:0.06, fold:0.02, jawDef:0.0, lip:0xb87068, eyeR:0.054, eyeX:0.33, angry:'mild', shout:false, beanie:true, sx:0.45, sy:0.48, sz:0.45, jaw:0.16, chin:0.05, cheek:0.08, nose:0.18, noseW:0.15, noseY:-0.09, brow:0.05, dbl:0.08,
           skin:0xf2c4a2, blush:0xe89a8a, stubble:0x6a4a3a, hair:0x2f1e12, eyes:0x3e2414, lidUp:0.75, lidDn:-0.85, browArch:0.0, browT:0.03, smile:false}
 };
 function headDeform(p){
@@ -540,7 +540,7 @@ function detailedHead(style){
   const p = HEADS[style], D = headDeform(p), g = new THREE.Group();
   const P = (ux, uy, out=0) => { const uz = -Math.sqrt(Math.max(0, 1 - ux*ux - uy*uy)); const [x,y,z] = D(ux, uy, uz); return [x, y, z - out]; };
   // pelle con colori per vertice (guance, barba incolta, ombre)
-  const geo = new THREE.SphereGeometry(1, 160, 120), pos = geo.attributes.position, cols = [];
+  const geo = new THREE.SphereGeometry(1, 160, 120), pos = geo.attributes.position, cols = [], puv = [];
   const cL = new THREE.Color(p.lip || p.skin), cS = new THREE.Color(p.skin), cB = new THREE.Color(p.blush), cSt = p.stubble ? new THREE.Color(p.stubble) : null, cSh = new THREE.Color(p.skin).multiplyScalar(0.78), c = new THREE.Color();
   for(let i=0;i<pos.count;i++){
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), front = Math.max(0, -z);
@@ -549,11 +549,18 @@ function detailedHead(style){
     c.lerp(cSh, 0.5 * gauss(x/0.12) * gauss((y + 0.34)/0.05) * front);               // ombra sotto il naso
     if(cSt){ const m = (y < -0.25 ? 1 : gauss((y + 0.25)/0.08)) * (front > 0.15 || y < -0.5 ? 1 : 0.3) * (1 - gauss(x/0.12)*gauss((y+0.3)/0.08)*0.5); c.lerp(cSt, 0.45*m); }
     if(p.lip){ const lm = gauss(x/0.17)*gauss((y + 0.49)/0.085)*Math.pow(front,3); c.lerp(cL, 0.9*Math.min(1, lm*2.2)); }
+    if(p.photo) puv.push(z < 0 ? 0.5 - x/1.6 : -1, z < 0 ? 0.5 + y/1.6 : -1);
     const [X,Y,Z] = D(x, y, z); pos.setXYZ(i, X, Y, Z); cols.push(c.r, c.g, c.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
   const skinMat = new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.72});
   g.add(new THREE.Mesh(geo, skinMat));
+  if(p.photo){ // foto del volto proiettata sulla testa scolpita
+    const pg = geo.clone(); pg.setAttribute('uv', new THREE.Float32BufferAttribute(puv, 2));
+    const tx = new THREE.TextureLoader().load(p.photo); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+    const pm = new THREE.Mesh(pg, new THREE.MeshStandardMaterial({map:tx, emissiveMap:tx, emissive:0xffffff, emissiveIntensity:0.35, roughness:0.75, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2}));
+    pm.scale.setScalar(1.002); pm.renderOrder = 1; g.add(pm);
+  }
   const skinFlat = new THREE.MeshStandardMaterial({color:p.skin, roughness:0.72});
   // collo
   g.add(mesh(G.cyl, skinFlat, 0.26, 0.3, 0.26, 0, -0.5, 0.03));
@@ -565,6 +572,7 @@ function detailedHead(style){
     e.add(mesh(G.sph, sm(new THREE.Color(p.skin).multiplyScalar(0.72).getHex(), 0.7), 0.012, 0.045, 0.03, s*0.028, -0.005, -0.005));
     e.add(mesh(G.sph, skinFlat, 0.025, 0.035, 0.03, s*0.018, -0.085, -0.005)); // lobo
   }
+  if(!p.photo){
   // occhi
   const white = new THREE.MeshStandardMaterial({color:0xfbf8f4, roughness:0.3}), irisM = new THREE.MeshStandardMaterial({color:p.eyes, roughness:0.4}), black = basic(0x0a0505), lidM = skinFlat;
   for(const s of [-1,1]){
@@ -607,6 +615,7 @@ function detailedHead(style){
   }
   if(style === 'jacky'){ // baffetti sottili
     g.add(tube([P(-0.21, -0.43, 0.022), P(-0.1, -0.385, 0.03), P(0, -0.38, 0.032), P(0.1, -0.385, 0.03), P(0.21, -0.43, 0.022)], 0.008, mat(0x3a2818)));
+  }
   }
   // capelli
   const hm = new THREE.MeshStandardMaterial({color:p.hair, roughness:0.85, flatShading:true});
