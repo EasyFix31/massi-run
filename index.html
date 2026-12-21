@@ -89,8 +89,9 @@ ol.lb li.me .r{color:var(--deep)}
 
 <div class="screen" id="sOver">
   <h2 id="overMsg">Sei stato catturato!</h2>
-  <div class="note">Punteggio di questa partita</div>
+  <div class="note">Punteggio finale di questa partita</div>
   <div class="big" id="finalScore">0</div>
+  <div class="note" id="finalSum" style="font-weight:900;font-size:14px;opacity:.95"></div>
   <div class="title" id="finalTitle"></div>
   <div class="note" id="lbTitle">Classifica</div>
   <ol class="lb" id="lb"></ol>
@@ -1130,6 +1131,14 @@ function toon(o){
   J.crown = o.crown ? laurel(true) : null; if(J.crown) head.add(J.crown);
   J.cap = capModel(); J.cap.scale.setScalar(0.72); J.cap.position.y = 0.52; J.cap.visible = false; head.add(J.cap);
   // smartwatch al polso sinistro
+  // ali da pollo (visibili col Ciao Pollo!)
+  const wings = new THREE.Group(); wings.position.set(0, 0.5, 0.24); wings.visible = false; spine.add(wings); J.wings = wings; J.wingL = [];
+  const fM = sm(0xfff6e0, 0.7), fM2 = sm(0xf2d9a8, 0.8);
+  for(const s of [-1,1]){
+    const w = new THREE.Group(); w.position.set(s*0.12, 0, 0); wings.add(w); J.wingL.push(w);
+    w.add(mesh(G.sph, fM, 0.32, 0.14, 0.06, s*0.3, 0.02, 0));
+    for(let k=0;k<5;k++){ const f = mesh(G.sph, k%2 ? fM2 : fM, 0.16, 0.06, 0.04, s*(0.25 + k*0.09), -0.1 - Math.abs(k-2)*0.02, 0.01); f.rotation.z = s*(-0.6 + k*0.12); w.add(f); }
+  }
   const watch = new THREE.Group(); watch.position.set(0, -0.3, 0); watch.visible = false; J.elbows[0].add(watch); J.watch = watch;
   watch.add(mesh(G.cyl, bandMat, 0.17, 0.07, 0.17));
   const wc = new THREE.Mesh(G.watchCase, watchCaseMat); wc.scale.setScalar(0.17); wc.position.z = 0.1; watch.add(wc);
@@ -1365,13 +1374,19 @@ function mayoJar(){
 }
 let MILI_T = null;
 function stripesTex(){ return canvasTex(256, 64, (g,w,h) => { for(let i=0;i<8;i++){ g.fillStyle = i%2 ? '#141414' : '#f6f6f6'; g.fillRect(i*w/8, 0, w/8 + 1, h); } }); }
+function withOutline(m, k=1.07){ // contorno scuro (guscio rovesciato) per leggerlo da lontano
+  const o = new THREE.Mesh(m.geometry, OUTLINE_M); o.position.copy(m.position); o.rotation.copy(m.rotation); o.scale.copy(m.scale).multiplyScalar(k); return o;
+}
+const OUTLINE_M = new THREE.MeshBasicMaterial({color:0x1a0a06, side:THREE.BackSide});
 function tomahawk(){
-  const t = new THREE.Group();
-  t.add(mesh(G.cyl, sm(0xf1e6cc, 0.5), 0.07, 1.1, 0.07, 0, 0.55, 0));                               // osso lungo
-  t.add(mesh(G.sph, sm(0xf1e6cc, 0.5), 0.1, 0.08, 0.1, 0, 1.12, 0));
-  const meat = mesh(G.sph, sm(0x9a3b2a, 0.7), 0.42, 0.34, 0.12, 0, -0.18, 0); t.add(meat);             // bistecca
-  t.add(mesh(G.sph, sm(0xf2dcc0, 0.8), 0.44, 0.36, 0.09, 0.02, -0.18, 0));                           // grasso sul bordo
-  for(let i=0;i<4;i++){ const gr = mesh(G.box, basic(0x3a160c), 0.5, 0.03, 0.01, 0, -0.38 + i*0.13, -0.125); gr.rotation.z = 0.5; t.add(gr); const gb = gr.clone(); gb.position.z = 0.125; t.add(gb); } // segni della griglia
+  const t = new THREE.Group(), boneM = new THREE.MeshStandardMaterial({color:0xfffaf0, emissive:0x403a30, roughness:0.4});
+  const bone = mesh(G.cyl, boneM, 0.1, 1.5, 0.1, 0, 0.75, 0); t.add(bone); t.add(withOutline(bone, 1.25));           // osso lungo e pulito
+  for(const s of [-1,1]){ const k = mesh(G.sph, boneM, 0.1, 0.09, 0.1, s*0.06, 1.52, 0); t.add(k); t.add(withOutline(k, 1.2)); } // estremità a nodo
+  const meatM = new THREE.MeshStandardMaterial({color:0xd0402e, emissive:0x3a0806, roughness:0.6});
+  const meat = mesh(G.sph, meatM, 0.62, 0.48, 0.14, 0.05, -0.25, 0); t.add(meat);                                     // bistecca grande
+  const fat = mesh(G.sph, new THREE.MeshStandardMaterial({color:0xfff0d8, emissive:0x302820, roughness:0.7}), 0.66, 0.52, 0.11, 0.06, -0.25, 0); t.add(fat);
+  t.add(withOutline(fat, 1.06));
+  for(let i=0;i<5;i++) for(const z of [-0.145, 0.145]){ const gr = mesh(G.box, basic(0x2a0e06), 0.75, 0.045, 0.01, 0.05, -0.55 + i*0.15, z); gr.rotation.z = 0.55; t.add(gr); } // segni della griglia
   return t;
 }
 function obMili(){
@@ -1394,8 +1409,10 @@ function obMili(){
     });
     J.hips.rotation.y = 0; J.spine.rotation.set(0, 0, 0);
     // braccio destro alzato con la tomahawk, sinistro sul fianco
-    J.arms[1].rotation.set(-0.2, 0, 2.5); J.elbows[1].rotation.x = 0.5;
-    const tk = tomahawk(); tk.position.set(0, -0.12, 0); tk.rotation.set(0, Math.PI/2, Math.PI); J.hands[1].add(tk);
+    J.arms[1].rotation.set(0, 0, 1.75); J.elbows[1].rotation.x = 1.3;
+    J.root.updateMatrixWorld(true);
+    const tk = tomahawk(), TS = 1.15, hp = J.root.worldToLocal(J.hands[1].getWorldPosition(new THREE.Vector3()));
+    tk.scale.setScalar(TS); tk.rotation.z = Math.PI + 0.2; tk.position.set(hp.x - 0.25, hp.y + 1.35*TS, hp.z - 0.05); J.root.add(tk); // impugna l'osso, bistecca in alto ben visibile
     J.arms[0].rotation.set(0.15, 0, -0.75); J.elbows[0].rotation.x = 1.6;
     J.root.scale.setScalar(2.4);
     J.root.updateMatrixWorld(true);
@@ -1519,12 +1536,12 @@ function spawnRow(z){
   // corsie ancora occupate da un bus lungo
   const busy = [-1,0,1].filter(l => objs.some(o => o.bus && o.lane === l && o.mesh.position.z - o.depth/2 < z + 4));
   // Mili, raro: occupa tutte e tre le corsie, con una fila libera prima e dopo
-  if(!busy.length && S.dist > 400 && S.miliCd <= 0 && Math.random() < 0.06){
+  if(!busy.length && S.dist > 300 && S.miliCd <= 0 && Math.random() < 0.1){
     for(let q=objs.length-1;q>=0;q--){ const o = objs[q]; if(o.t === 'obs' && o.mesh.position.z > z && o.mesh.position.z - (o.depth||0)/2 < z + 16){ scene.remove(o.mesh); objs.splice(q,1); } }
     const m = obMili(); m.position.set(0, 0, z); scene.add(m);
     objs.push({t:'obs', lane:0, mesh:m, kind:'giant', depth:m.userData.depth, all:true});
     for(const l of [-1,0,1]) coinLine(l, z - 3, 0.6);                 // monete basse da prendere scivolando
-    S.skipRows = 1; S.miliCd = 25; return;
+    S.skipRows = 1; S.miliCd = 18; return;
   }
   // regola di sicurezza: la corsia libera di questa fila deve essere raggiungibile da quella della fila prima
   // (stessa corsia o una accanto, senza attraversare un bus che occupa ancora la strada)
@@ -1656,7 +1673,7 @@ function update(dt){
       o.mesh.rotation.y = Math.sin(S.t*3 + m.position.z*0.5)*0.55;
       if(S.magnet > 0 && m.position.z > -14 && m.position.z < 1){ m.position.x += (S.x - m.position.x)*Math.min(1, dt*10); m.position.y += (S.y + 1 - m.position.y)*Math.min(1, dt*10); }
     } else if(o.t === 'pw'){ if(o.p === 'magnet' || o.p === 'fly'){ m.userData.watch.rotation.y = Math.sin(S.t*2)*0.18; m.userData.watch.rotation.x = -0.1; } else m.rotation.y += dt*2.5; m.position.y = 1.3 + Math.sin(S.t*3)*0.12; }
-    if(m.userData.don && !m.userData.sprayed && running && m.position.z > -24){ // Don spruzza la maionese
+    if(m.userData.don && !m.userData.sprayed && running && m.position.z > -11){ // Don spruzza la maionese
       m.userData.sprayed = true; mayoSplat(); SFX.slide(); flash('Spruzzo di MAYO!');
       tmp.copy(m.position); tmp.y += 1.4; burst(tmp, 0xfff8dc, 22);
     }
@@ -1675,7 +1692,19 @@ function update(dt){
         if(o.p === 'shield'){ S.shield = 7; flash('Borsa di studio!'); }
         else if(o.p === 'fly'){ S.fly = 5; S.flyCoin = 0; S.slide = 0; S.noSpawn = Math.max(0, 8 - Math.abs(SPAWN_Z)/S.speed); flash('Ciao Pollo! Si vola!');
           // pioggia di monete in cielo su tutte e tre le corsie per tutta la durata del volo
-          for(let zc = -10; zc > -S.speed*4.7; zc -= 1.5) for(const l of [-1,0,1]){ const c = coin(); c.position.set(l*LX, FLY_Y + 1, zc); scene.add(c); objs.push({t:'coin', lane:l, mesh:c}); }
+          const addC = (x, zc) => { const c = coin(); c.position.set(x, FLY_Y + 1, zc); scene.add(c); objs.push({t:'coin', lane:Math.round(x/LX), mesh:c}); };
+          const zEnd = -S.speed*4.7;
+          if(Math.random() < 0.2){ for(let zc = -10; zc > zEnd; zc -= 1.5) for(const l of [-1,0,1]) addC(l*LX, zc); flash('BONUS: monete ovunque!'); }
+          else { // scia da seguire che cambia corsia
+            let lane = S.lane, zc = -10;
+            while(zc > zEnd){
+              for(let k=0;k<5 && zc > zEnd;k++, zc -= 1.5) addC(lane*LX, zc);
+              const nl = lane === 0 ? (Math.random() < .5 ? -1 : 1) : (Math.random() < .7 ? 0 : -lane);
+              const step = Math.sign(nl - lane);
+              for(let l = lane; l !== nl; l += step) for(let k=1;k<=2 && zc > zEnd;k++, zc -= 1.5) addC((l + step*k/3)*LX, zc);
+              lane = nl;
+            }
+          }
           // via gli ostacoli che arriverebbero dopo l'atterraggio
           for(let q=objs.length-1;q>=0;q--){ const oq = objs[q]; if(oq.t === 'obs' && oq.mesh.position.z < -5*S.speed){ scene.remove(oq.mesh); objs.splice(q,1); if(q < i) i--; } } }
         else { S.magnet = 9; flash('Smartwatch: calamita!'); }
@@ -1704,6 +1733,8 @@ function update(dt){
   if(massi.crown) massi.crown.visible = !(S.shield > 0);
   massi.cap.visible = S.shield > 0;
   massi.watch.visible = S.magnet > 0;
+  massi.wings.visible = S.fly > 0;
+  if(S.fly > 0) massi.wingL.forEach((w, i) => { const a = Math.sin(S.t*16)*0.7; w.rotation.set(0, (i ? -1 : 1)*0.35, (i ? 1 : -1)*(0.25 + a)); });
   massi.root.children.at(-1).position.y = -(S.y - S.gnd) + 0.02;
   massi.root.children.at(-1).scale.setScalar(0.55*(1 - Math.min(0.5, (S.y - S.gnd)*0.25)));
 
@@ -1730,7 +1761,7 @@ function update(dt){
   if(S.themeT < 1){ S.themeT = Math.min(1, S.themeT + dt/2.5); lerpTheme(S.themeT); }
 
   if(running){
-    S.score = Math.floor(S.dist) + S.coins*10;
+    S.score = Math.floor(S.dist);                 // in partita: solo distanza (le monete contano a fine partita)
     while(S.mile < MILES.length && S.dist >= MILES[S.mile][0]){
       const mm = MILES[S.mile]; flash(mm[1]); SFX.mile(); applyTheme(mm[2]); S.mile++;
       if(mm[2] === 4) confetti();
@@ -1809,8 +1840,9 @@ function titleFor(s){ let t = TITLES[0][1]; for(const [m,n] of TITLES) if(s >= m
 async function gameOver(){
   S.run = false; S.over = true; S.deadT = 0; music(false);
   const flashEl = $('flash'); flashEl.style.opacity = .7; setTimeout(()=>flashEl.style.opacity = 0, 120);
-  const sc = S.score;
+  const base = Math.floor(S.dist), bonus = S.coins*2, sc = base + bonus;
   $('finalScore').textContent = sc;
+  $('finalSum').textContent = `Distanza ${base} + monete ${S.coins} × 2 (${bonus}) = ${sc}`;
   $('finalTitle').textContent = 'Titolo: ' + titleFor(sc);
   $('overMsg').textContent = 'Sei stato catturato!';
   LOCAL.save(NAME, sc);
