@@ -833,16 +833,16 @@ function cartoonHead(style){
     const fr = new THREE.Mesh(G.sph, hm); const [fx, fy, fz] = P(0.18, 0.62, 0.05); fr.position.set(fx, fy, fz); fr.scale.set(0.2, 0.07, 0.08); fr.rotation.set(0.2, 0, -0.35); g.add(fr);
     for(const s of [-1,1]) g.add(mesh(G.sph, hm, 0.07, 0.17, 0.15, s*p.sx*0.98, 0.17, 0.05)); // basette/lati
   } else if(style === 'don'){
-    // capelli lunghi tirati indietro con la riga, che scendono fino al mento
-    const cg = new THREE.SphereGeometry(1, 48, 24, 0, Math.PI*2, 0, Math.PI*0.62); cg.rotateX(1.0);
-    const cap = new THREE.Mesh(cg, hm); cap.scale.set(p.sx*1.1, p.sy*1.12, p.sz*1.12); cap.position.set(0, 0.02, 0.02); g.add(cap);
-    { const pt = mesh(G.box, sm(new THREE.Color(p.hair).multiplyScalar(0.6).getHex(), 0.9), 0.012, 0.01, 0.3, 0.06, p.sy*1.01, 0.0); pt.rotation.x = 0.2; g.add(pt); } // riga
+    // capelli corti (fino alle orecchie), riga in mezzo, tirati indietro
     for(const s of [-1,1]){
-      const sd = mesh(G.sph, hm, 0.11, 0.42, 0.3, s*(p.sx + 0.03), -0.06, 0.1); sd.rotation.z = s*0.08; g.add(sd);                           // bande laterali lunghe
-      const lo = mesh(G.sph, hl, 0.09, 0.16, 0.2, s*(p.sx + 0.05), -0.4, 0.14); lo.rotation.z = -s*0.3; g.add(lo);                           // punte che si arricciano
-      g.add(mesh(G.sph, basic(0xf4f2ee), 0.035, 0.045, 0.035, s*(p.sx + 0.0), -0.02, -0.06));                                               // auricolari
+      // le due metà ai lati della riga, pettinate indietro
+      const cg = new THREE.SphereGeometry(1, 32, 24, s > 0 ? Math.PI/2 : -Math.PI/2, Math.PI, 0, Math.PI*0.6); cg.rotateX(0.84); cg.rotateY(-s*0.12);
+      const half = new THREE.Mesh(cg, hm); half.scale.set(p.sx*1.08, p.sy*1.1, p.sz*1.1); half.position.set(s*0.014, 0.02, 0.02); half.rotation.z = -s*0.03; g.add(half);
+      const sd = mesh(G.sph, hm, 0.075, 0.2, 0.24, s*(p.sx + 0.015), 0.06, 0.17); g.add(sd);                                                // lati corti dietro le orecchie
+      g.add(mesh(G.sph, basic(0xf4f2ee), 0.035, 0.045, 0.035, s*(p.sx + 0.04), -0.02, 0.0));                                             // auricolari
     }
-    g.add(mesh(G.sph, hm, p.sx*1.05, 0.5, 0.22, 0, -0.12, p.sz*0.72));                                                                      // dietro fino al collo
+    { const pt = mesh(G.box, sm(new THREE.Color(p.skin).multiplyScalar(0.85).getHex(), 0.9), 0.016, 0.01, 0.3, 0, p.sy*1.06, -0.03); pt.rotation.x = 0.2; g.add(pt); } // riga in mezzo
+    g.add(mesh(G.sph, hm, p.sx*1.02, 0.3, 0.2, 0, -0.02, p.sz*0.75));                                                                      // nuca
   } else {
     const hm2 = hl;
     // ricci a pallini morbidi
