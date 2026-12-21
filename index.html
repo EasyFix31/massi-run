@@ -70,7 +70,6 @@ ol.lb li.me .r{color:var(--deep)}
 <div id="loading">Caricamento…</div>
 
 <div class="screen on" id="sName">
-  <div class="faces"><img class="m" src="assets/massi.png" alt="Massi"><span>VS</span><img class="c" src="assets/clochard.png" alt="Clochard"></div>
   <h1>Massi Run</h1>
   <p class="sub">Il dottore è in fuga per la città. Scappa da Jacky il clochard, raccogli i soldi e arriva alla laurea.</p>
   <input id="name" maxlength="16" placeholder="Il tuo nome" autocomplete="off">
@@ -86,10 +85,11 @@ ol.lb li.me .r{color:var(--deep)}
 </div>
 
 <div class="screen" id="sOver">
-  <div class="faces"><img class="c" src="assets/clochard.png" alt="Clochard" style="width:96px;height:96px"></div>
-  <h2 id="overMsg">Preso!</h2>
+  <h2 id="overMsg">Sei stato catturato!</h2>
+  <div class="note">Punteggio di questa partita</div>
   <div class="big" id="finalScore">0</div>
   <div class="title" id="finalTitle"></div>
+  <div class="note" id="lbTitle">Classifica</div>
   <ol class="lb" id="lb"></ol>
   <button class="btn" id="bRetry">Riprova</button>
   <button class="btn ghost" id="bChange">Cambia nome</button>
@@ -108,6 +108,16 @@ import * as THREE from './lib/three.module.min.js';
 /* ================= Classifica (Supabase) ================= */
 const SUPABASE_URL = 'https://cxgupqnfcynkvzeocblz.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_CltXvVor3MViwBfcwbC5ZA_mM37Eq_O';
+// copia locale della classifica (localStorage), usata se quella online non risponde
+const LOCAL = {
+  get(){ try{ return JSON.parse(localStorage.getItem('massi_lb') || '[]'); }catch(e){ return []; } },
+  save(name, score){
+    const rows = this.get(), k = name.toLowerCase(), r = rows.find(x => x.name.toLowerCase() === k);
+    if(r){ if(score > r.score) r.score = score; } else rows.push({name, score});
+    rows.sort((a,b) => b.score - a.score);
+    try{ localStorage.setItem('massi_lb', JSON.stringify(rows.slice(0, 50))); }catch(e){}
+  }
+};
 const LB = {
   async submit(name, score){
     await fetch(SUPABASE_URL+'/rest/v1/rpc/submit_score',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_name:name,p_score:score})});
@@ -1200,6 +1210,38 @@ function bird(){
   wl.position.x = -0.12; wr.position.x = 0.12; b.add(wl, wr); b.userData.w = [wl, wr];
   return b;
 }
+// ===== "Brutto voto": compito appeso a un portale, si passa solo scivolando =====
+let votoTex = null;
+function votoTextures(){
+  const paper = (g, w, h) => {
+    g.fillStyle = '#fbf8ef'; g.fillRect(0,0,w,h);
+    g.strokeStyle = '#b9cbe6'; g.lineWidth = 2; for(let y=70; y<h; y+=26){ g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke(); }
+    g.strokeStyle = '#e88'; g.beginPath(); g.moveTo(44,0); g.lineTo(44,h); g.stroke();
+    g.fillStyle = '#334'; g.font = 'bold 30px Arial, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('ESAME DI ECONOMIA', 60, 36);
+    g.strokeStyle = '#d41f2a'; g.lineWidth = 7;
+  };
+  return [
+    canvasTex(512, 384, (g,w,h) => { paper(g,w,h);
+      g.fillStyle = '#d41f2a'; g.font = '900 210px "Lilita One", "Arial Black", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('18', w/2, h/2 + 34);
+      g.beginPath(); g.ellipse(w/2, h/2 + 30, 175, 128, -0.08, 0, Math.PI*2); g.stroke();
+      g.font = 'italic bold 34px Georgia, serif'; g.fillText('…appena!', w - 110, h - 34); }),
+    canvasTex(512, 384, (g,w,h) => { paper(g,w,h);
+      g.save(); g.translate(w/2, h/2 + 34); g.rotate(-0.16);
+      g.strokeStyle = '#d41f2a'; g.lineWidth = 12; g.strokeRect(-220, -70, 440, 140);
+      g.fillStyle = '#d41f2a'; g.font = '900 96px "Lilita One", "Arial Black", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BOCCIATO', 0, 6); g.restore(); })
+  ];
+}
+function obVoto(){
+  votoTex = votoTex || votoTextures();
+  const g = new THREE.Group(), frame = mat(0x3a3550), tx = votoTex[Math.floor(Math.random()*2)];
+  for(const s of [-1,1]){ g.add(mesh(G.box, frame, 0.12, 3.3, 0.12, s*0.82, 1.65, 0)); g.add(mesh(G.box, frame, 0.3, 0.08, 0.3, s*0.82, 0.04, 0)); }
+  g.add(mesh(G.box, frame, 1.8, 0.12, 0.12, 0, 3.3, 0));
+  const sheet = new THREE.Group(); sheet.position.set(0, 3.24, 0); g.add(sheet);              // il foglio oscilla appeso ai fili
+  for(const s of [-1,1]) sheet.add(mesh(G.box, mat(0x222222), 0.015, 0.35, 0.015, s*0.55, -0.17, 0));
+  const pm = new THREE.MeshBasicMaterial({map:tx});
+  sheet.add(mesh(G.box, [mat(0xe8e2d2), mat(0xe8e2d2), mat(0xe8e2d2), mat(0xe8e2d2), pm, pm], 1.6, 1.2, 0.04, 0, -0.95, 0));
+  g.add(blob(0.8)); g.userData = {kind:'high', depth:0.5, sheet}; return g;
+}
 function obPigeons(){
   const g = new THREE.Group(); g.userData = {kind:'high', depth:0.8, birds:[]};
   for(let i=0;i<5;i++){ const b = bird(); b.position.set(-0.6 + (i%3)*0.6, 1.75 + Math.random()*0.6, (Math.random()-.5)*0.6); b.rotation.y = (Math.random()-.5)*0.4; b.userData.ph = Math.random()*6; g.add(b); g.userData.birds.push(b); }
@@ -1312,7 +1354,7 @@ function obDon(){
   const g = new THREE.Group(), d = DON_T.clone(true); d.rotation.y = Math.PI; g.add(d);
   g.userData = {kind:'block', depth:0.9}; return g;
 }
-const LOW = [obBooks, obBarrier, obScooter], HIGH = [obPigeons], BLOCK = [obBus, obWorks, obDon];
+const LOW = [obBooks, obBarrier, obScooter], HIGH = [obPigeons, obVoto, obVoto], BLOCK = [obBus, obWorks, obDon];
 
 const coinMat = new THREE.MeshStandardMaterial({color:0xffc928, metalness:0.15, roughness:0.35, emissive:0xb07800, emissiveIntensity:0.6, flatShading:true});
 const euroTex = canvasTex(64, 64, (g,w,h) => { g.fillStyle = '#ffc928'; g.fillRect(0,0,w,h); g.fillStyle = '#a86e00'; g.font = 'bold 46px Nunito, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('€', w/2, h/2+3); });
@@ -1388,9 +1430,9 @@ const objs = [];
 function clearObjs(){ for(const o of objs) scene.remove(o.mesh); objs.length = 0; for(const t of trams) scene.remove(t); trams.length = 0; }
 function reset(){
   clearObjs();
-  S = { run:false, paused:false, over:false, t:0, dist:0, speed:12, coins:0, score:0,
+  S = { run:false, paused:false, over:false, t:0, dist:0, speed:13.5, coins:0, score:0,
         lane:0, x:0, y:0, vy:0, slide:0, spawnZ:-30, theme:0, themeT:1, prevTheme:0, mile:0,
-        shield:0, magnet:0, fly:0, noSpawn:0, flyCoin:0, chaser:0.45, gl:0, glGap:2.5, gnd:0, camY:3.9, cgl:0, cglGap:1, deadT:0, shake:0, tramT:3, lastLane:0 };
+        shield:0, magnet:0, fly:0, noSpawn:0, flyCoin:0, chaser:0.45, gl:0, glGap:2.5, gnd:0, camY:4.7, cgl:0, cglGap:1, deadT:0, shake:0, tramT:3, lastLane:0 };
   applyTheme(0, 1);
 }
 
@@ -1404,7 +1446,7 @@ function spawnRow(z){
   const busy = [-1,0,1].filter(l => objs.some(o => o.bus && o.lane === l && o.mesh.position.z - o.depth/2 < z + 4));
   const lanes = [-1,0,1].filter(l => !busy.includes(l)).sort(()=>Math.random()-.5);
   if(!lanes.length) return;
-  const hard = Math.min(0.7, 0.2 + S.dist/5000);
+  const hard = Math.min(0.72, 0.26 + S.dist/4000);
   const n = Math.min(lanes.length - 1, Math.random() < hard ? 2 : 1);
   for(let i=0;i<n;i++){
     const r = Math.random();
@@ -1418,9 +1460,9 @@ function spawnRow(z){
     }
   }
   const free = lanes[lanes.length - 1], r = Math.random();
-  if(r < .05){ const m = pwCap(); m.position.set(free*LX, 1.2, z); scene.add(m); objs.push({t:'pw', p:'shield', lane:free, mesh:m}); }
-  else if(r < .1){ const m = pwWatch(); m.position.set(free*LX, 1.2, z); scene.add(m); objs.push({t:'pw', p:'magnet', lane:free, mesh:m}); }
-  else if(r < .135 && S.dist > 150){ const m = pwBurger(); m.position.set(free*LX, 1.2, z); scene.add(m); objs.push({t:'pw', p:'fly', lane:free, mesh:m}); }
+  if(r < .04){ const m = pwCap(); m.position.set(free*LX, 1.2, z); scene.add(m); objs.push({t:'pw', p:'shield', lane:free, mesh:m}); }
+  else if(r < .08){ const m = pwWatch(); m.position.set(free*LX, 1.2, z); scene.add(m); objs.push({t:'pw', p:'magnet', lane:free, mesh:m}); }
+  else if(r < .105 && S.dist > 150){ const m = pwBurger(); m.position.set(free*LX, 1.2, z); scene.add(m); objs.push({t:'pw', p:'fly', lane:free, mesh:m}); }
   else {
     const n2 = 5 + Math.floor(Math.random()*3);
     for(let k=0;k<n2;k++){ const m = coin(); m.position.set(free*LX, 0.9, z + 4 - k*1.6); scene.add(m); objs.push({t:'coin', lane:free, mesh:m}); }
@@ -1493,7 +1535,7 @@ function update(dt){
   const dz = sp*dt;
 
   if(running){
-    S.speed = Math.min(30, 12 + S.dist/180);
+    S.speed = Math.min(31, 13.5 + S.dist/150);
     S.dist += dz;
     S.gnd = groundAt();
     if(S.fly > 0){ // in volo col Ciao Pollo!
@@ -1508,7 +1550,7 @@ function update(dt){
     if(S.noSpawn > 0) S.noSpawn -= dt;
     S.chaser = Math.max(0, S.chaser - dt*0.13);
     S.spawnZ += dz;
-    while(S.spawnZ > SPAWN_Z + 0){ S.spawnZ -= Math.max(11, 20 - S.dist/400); spawnRow(SPAWN_Z + (S.spawnZ - SPAWN_Z)); }
+    while(S.spawnZ > SPAWN_Z + 0){ S.spawnZ -= Math.max(10.5, 18.5 - S.dist/350); spawnRow(SPAWN_Z + (S.spawnZ - SPAWN_Z)); }
     S.tramT -= dt; if(S.tramT < 0){ spawnTram(); S.tramT = 6 + Math.random()*8; }
   }
   S.x += (S.lane*LX - S.x) * Math.min(1, dt*14);
@@ -1526,6 +1568,7 @@ function update(dt){
       o.mesh.rotation.y = Math.sin(S.t*3 + m.position.z*0.5)*0.55;
       if(S.magnet > 0 && m.position.z > -14 && m.position.z < 1){ m.position.x += (S.x - m.position.x)*Math.min(1, dt*10); m.position.y += (S.y + 1 - m.position.y)*Math.min(1, dt*10); }
     } else if(o.t === 'pw'){ if(o.p === 'magnet' || o.p === 'fly'){ m.userData.watch.rotation.y = Math.sin(S.t*2)*0.18; m.userData.watch.rotation.x = -0.1; } else m.rotation.y += dt*2.5; m.position.y = 1.3 + Math.sin(S.t*3)*0.12; }
+    else if(m.userData.sheet){ m.userData.sheet.rotation.x = Math.sin(S.t*2.2 + m.position.z*0.3)*0.12; }
     else if(m.userData.birds){ for(const b of m.userData.birds){ const a = Math.sin(S.t*18 + b.userData.ph)*0.8; b.userData.w[0].rotation.z = a; b.userData.w[1].rotation.z = -a; b.position.y += Math.sin(S.t*3 + b.userData.ph)*0.003; } }
 
     if(m.position.z > 12){ scene.remove(m); objs.splice(i,1); continue; }
@@ -1585,10 +1628,10 @@ function update(dt){
   // camera
   const camX = S.x*0.55;
   camera.position.x += (camX - camera.position.x)*Math.min(1, dt*8);
-  S.camY = (S.camY ?? 3.9) + ((3.9 + S.gnd*0.8 + (S.y - S.gnd)*(S.fly > 0 ? 0.85 : 0.3)) - (S.camY ?? 3.9))*Math.min(1, dt*6); camera.position.y = S.camY;
+  S.camY = (S.camY ?? 3.9) + ((4.7 + S.gnd*0.8 + (S.y - S.gnd)*(S.fly > 0 ? 0.85 : 0.3)) - (S.camY ?? 3.9))*Math.min(1, dt*6); camera.position.y = S.camY;
   camera.position.z = 6.2;
   if(S.shake > 0){ S.shake -= dt; camera.position.x += (Math.random()-.5)*0.25; camera.position.y += (Math.random()-.5)*0.25; }
-  camera.lookAt(camera.position.x*0.6, S.camY - 2.4, -6);
+  camera.lookAt(camera.position.x*0.6, S.camY - 3.3, -6);
 
   // atmosfera
   if(S.themeT < 1){ S.themeT = Math.min(1, S.themeT + dt/2.5); lerpTheme(S.themeT); }
@@ -1657,7 +1700,8 @@ async function gameOver(){
   const sc = S.score;
   $('finalScore').textContent = sc;
   $('finalTitle').textContent = 'Titolo: ' + titleFor(sc);
-  $('overMsg').textContent = ['Jacky ti ha preso!','Ti ha raggiunto!','Vince Jacky','Niente laurea oggi'][Math.floor(Math.random()*4)];
+  $('overMsg').textContent = 'Sei stato catturato!';
+  LOCAL.save(NAME, sc);
   setTimeout(()=>scr('sOver'), 1100);
   $('lb').innerHTML = '<li>Caricamento…</li>'; $('lbNote').textContent = '';
   try{ await LB.submit(NAME, sc); }catch(e){ $('lbNote').textContent = 'Punteggio non salvato: controlla la connessione.'; }
@@ -1666,6 +1710,8 @@ async function gameOver(){
 async function renderLb(el){
   let rows = [], err = false;
   try{ rows = await LB.top(); }catch(e){ err = true; }
+  if(!rows.length){ const loc = LOCAL.get(); if(loc.length){ rows = loc; err = false; if(el.id === 'lb') $('lbTitle').textContent = 'Classifica (su questo telefono)'; } }
+  else if(el.id === 'lb') $('lbTitle').textContent = 'Classifica';
   el.textContent = '';
   if(!rows.length){ const li = document.createElement('li'); li.textContent = err ? 'Classifica non raggiungibile' : 'Ancora nessun punteggio'; el.append(li); }
   rows.forEach((r,i) => {
@@ -1692,7 +1738,7 @@ $('bMute').addEventListener('click', () => { muted = !muted; try{ localStorage.s
 document.addEventListener('visibilitychange', () => { if(document.hidden && S.run && !S.paused){ S.paused = true; music(false); scr('sPause'); } });
 
 reset();
-if(location.hash === '#dbg') window.__dbg = {THREE, scene, camera, renderer, massi, cloch, pwWatch, pwBurger, obDon, coin, obPigeons, obBus, objs, groundAt, S:()=>S, setS:o=>Object.assign(S,o)};
+if(location.hash === '#dbg') window.__dbg = {THREE, scene, camera, renderer, massi, cloch, pwWatch, pwBurger, obDon, obVoto, coin, obPigeons, obBus, objs, groundAt, S:()=>S, setS:o=>Object.assign(S,o)};
 $('loading').remove();
 frame();
 </script>
