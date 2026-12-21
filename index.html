@@ -52,12 +52,15 @@ ol.lb li.me .r{color:var(--deep)}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#3b2a6b;z-index:9;font:28px 'Lilita One',sans-serif;color:var(--acc)}
 .conf{position:fixed;top:-20px;width:10px;height:6px;z-index:3;pointer-events:none;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+#mayo{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0}
+#mayo svg{position:absolute;filter:drop-shadow(0 3px 2px rgba(120,100,40,.35))}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:3;transition:opacity .3s}
 </style>
 </head>
 <body>
 <div id="game"></div>
 <div id="flash"></div>
+<div id="mayo"></div>
 <div class="hud">
   <span class="pill coins" id="coins">€ 0</span>
   <span class="sp"></span>
@@ -717,7 +720,11 @@ const TOONHEAD = {
   // Don: viso lungo, capelli lunghi scuri tirati indietro fino al mento, sopracciglia folte e basse, naso importante, baffi e barba corta
   don:   {sx:0.39, sy:0.54, sz:0.43, jawN:0.22, chin:0.06, nose:0.16, noseW:0.1, noseL:0.21, noseY:-0.14, cheek:0.02,
           skin:0xe6b48e, blush:0xe0907e, hair:0x1e1612, iris:0x3a2416, stubble:0x5a4236, eyeX:0.36, eyeY:0.12, eyeR:0.09, lidUp:0.3, lidDn:-0.6,
-          brow:[[-0.6,0.27],[-0.36,0.31],[-0.1,0.27]], browW:0.08, mouth:'flat', mouthY:-0.52, mustache:'thick'}
+          brow:[[-0.6,0.27],[-0.36,0.31],[-0.1,0.27]], browW:0.08, mouth:'flat', mouthY:-0.52, mustache:'thick'},
+  // Mili: ragazzo con ciuffo castano spettinato sulla fronte, sopracciglia dritte e folte, naso dritto, labbra piene, sguardo serio
+  mili:  {sx:0.41, sy:0.52, sz:0.44, jawN:0.2, chin:0.06, nose:0.15, noseW:0.085, noseL:0.2, noseY:-0.13, cheek:0.03,
+          skin:0xf0c2a0, blush:0xeea090, hair:0x5a3a22, iris:0x4a2c18, eyeX:0.36, eyeY:0.12, eyeR:0.09, lidUp:0.32, lidDn:-0.55,
+          brow:[[-0.6,0.27],[-0.36,0.3],[-0.1,0.27]], browW:0.07, browC:0x3e2816, mouth:'flat', mouthY:-0.5}
 };
 let IRIS_CAP = null;
 function irisCapGeo(){ // calotta sferica con UV piane per l'iride
@@ -867,6 +874,31 @@ function cartoonHead(style){
     hg.setAttribute('color', new THREE.Float32BufferAttribute(hc, 3)); hg.computeVertexNormals();
     g.add(new THREE.Mesh(hg, new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.55})));
     for(const s of [-1,1]) g.add(mesh(G.sph, basic(0xf4f2ee), 0.035, 0.045, 0.035, s*(p.sx + 0.04), -0.02, 0.0));                        // auricolari
+  } else if(style === 'mili'){
+    // calotta castana con ciuffo che ricade sulla fronte, spettinato in cima
+    const ss = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a)/(b - a))); return t*t*(3 - 2*t); };
+    const hg = new THREE.SphereGeometry(1, 110, 80), hp = hg.attributes.position, hc = [];
+    const cBase = new THREE.Color(p.hair), cHi = new THREE.Color(0x9a6a3e), cDk = new THREE.Color(p.hair).multiplyScalar(0.6), cc = new THREE.Color();
+    for(let i=0;i<hp.count;i++){
+      const x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i), ax = Math.abs(x);
+      const fr = ss(-0.25, 0.45, -z);
+      let H = -0.4 + (0.5 + 0.12*ax + 0.05*Math.sin(x*23) + 0.4)*fr;          // frangia bassa e irregolare
+      H = Math.max(H, -0.4 + 0.58*ss(0.72, 0.9, ax)*gauss(z/0.22));          // orecchie scoperte
+      const m = y - H, top = ss(0.1, 0.8, y);
+      const n = 0.5 + 0.5*Math.sin(x*9 + z*7)*Math.cos(z*8 - x*5);            // ciocche in disordine
+      let th = -0.045 + (0.1 + 0.07*top*n)*ss(-0.04, 0.16, m);
+      const [X, Y, Z] = D(x, y, z), l = Math.hypot(X, Y, Z);
+      hp.setXYZ(i, X*(1 + th/l), Y*(1 + th/l), Z*(1 + th/l));
+      cc.copy(cBase).lerp(cHi, 0.45*n*top).lerp(cDk, 0.4*(1 - ss(0, 0.12, m)));
+      hc.push(cc.r, cc.g, cc.b);
+    }
+    hg.setAttribute('color', new THREE.Float32BufferAttribute(hc, 3)); hg.computeVertexNormals();
+    const hmv = new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.75}); g.add(new THREE.Mesh(hg, hmv));
+    // ciocche del ciuffo che scendono sulla fronte verso un lato
+    [[-0.32,0.5,0.4],[-0.12,0.47,0.25],[0.08,0.45,0.1],[0.28,0.5,-0.15],[0.46,0.56,-0.3]].forEach(([ux, uy, rz], k) => {
+      const [x, y, z] = P(ux, uy, 0.05); const c = mesh(G.sph, k%2 ? hm : hl, 0.07, 0.14, 0.05, x, y, z); c.rotation.set(0.25, 0, rz); g.add(c);
+    });
+    for(let k=0;k<9;k++){ const a = k/9*Math.PI*2, [x, y, z] = [Math.cos(a)*0.2*p.sx/0.4, p.sy*1.04, Math.sin(a)*0.22]; const c = mesh(G.sph, k%2 ? hm : hl, 0.09, 0.07, 0.14, x, y, z); c.rotation.set(Math.random()-0.5, a, Math.random()*0.6); g.add(c); }
   } else {
     const hm2 = hl;
     // ricci a pallini morbidi
@@ -1028,7 +1060,7 @@ function toon(o){
   const spine = new THREE.Group(); spine.position.y = 0.05; hips.add(spine); J.spine = spine;
   const torso = lathe(o.long ? [[0.001,-0.55],[0.36,-0.55],[0.35,-0.2],[0.3,0.1],[0.33,0.42],[0.3,0.6],[0.16,0.72],[0.001,0.74]]
                              : [[0.001,-0.12],[0.29,-0.12],[0.28,0.1],[0.3,0.42],[0.29,0.6],[0.15,0.72],[0.001,0.74]], topM);
-  torso.scale.set(1.12, 1, 0.8); spine.add(torso);
+  torso.scale.set(1.12, 1, 0.8); spine.add(torso); J.torso = torso;
   const chest = new THREE.Group(); spine.add(chest); J.chest = chest;
   if(o.suit){
     // camicia, revers, cravatta, coccarda
@@ -1331,6 +1363,48 @@ function mayoJar(){
   const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.16, 32), new THREE.MeshStandardMaterial({color:0x2a64c8, roughness:0.4})); lid.position.y = 0.66; g.add(lid);
   return g;
 }
+let MILI_T = null;
+function stripesTex(){ return canvasTex(256, 64, (g,w,h) => { for(let i=0;i<8;i++){ g.fillStyle = i%2 ? '#141414' : '#f6f6f6'; g.fillRect(i*w/8, 0, w/8 + 1, h); } }); }
+function tomahawk(){
+  const t = new THREE.Group();
+  t.add(mesh(G.cyl, sm(0xf1e6cc, 0.5), 0.07, 1.1, 0.07, 0, 0.55, 0));                               // osso lungo
+  t.add(mesh(G.sph, sm(0xf1e6cc, 0.5), 0.1, 0.08, 0.1, 0, 1.12, 0));
+  const meat = mesh(G.sph, sm(0x9a3b2a, 0.7), 0.42, 0.34, 0.12, 0, -0.18, 0); t.add(meat);             // bistecca
+  t.add(mesh(G.sph, sm(0xf2dcc0, 0.8), 0.44, 0.36, 0.09, 0.02, -0.18, 0));                           // grasso sul bordo
+  for(let i=0;i<4;i++){ const gr = mesh(G.box, basic(0x3a160c), 0.5, 0.03, 0.01, 0, -0.38 + i*0.13, -0.125); gr.rotation.z = 0.5; t.add(gr); const gb = gr.clone(); gb.position.z = 0.125; t.add(gb); } // segni della griglia
+  return t;
+}
+function obMili(){
+  if(!MILI_T){
+    const J = toon({style:'mili', top:0xf6f6f6, pants:0x1c1c22, shoe:0xf4f4f4, shoeRough:0.5, skin:TOONHEAD.mili.skin});
+    // maglia bianconera a righe verticali
+    const st = stripesTex(); st.wrapS = THREE.RepeatWrapping; st.repeat.set(2, 1);
+    J.torso.material = new THREE.MeshStandardMaterial({map:st, roughness:0.7});
+    J.chest.add(mesh(G.cyl, sm(0x141414, 0.7), 0.25, 0.05, 0.2, 0, 0.72, -0.01));                      // colletto
+    for(const s of [-1,1]){ const sl = J.arms[s > 0 ? 1 : 0]; sl.add(mesh(G.cyl, sm(0x141414, 0.7), 0.215, 0.05, 0.215, 0, -0.3, 0)); }
+    animToon(J, 1, {speed:0, idle:true});
+    // gambe lunghe e larghissime: le tre corsie passano tra le sue gambe
+    // posizione "a sumo": cosce quasi orizzontali verso l'esterno, tibie dritte giù fino ai marciapiedi
+    const A = 1.3, Ls = 2.0, B = 0.35;
+    J.legs.forEach((th, i) => {
+      const s = i ? 1 : -1, kn = J.knees[i], ft = J.feet[i];
+      th.children[0].scale.y = Ls; th.children[0].position.y = -0.18*Ls; kn.position.y = -0.47*Ls;
+      kn.children[0].scale.y = Ls; kn.children[0].position.y = -0.18*Ls; ft.position.y = -0.47*Ls;
+      th.rotation.set(0, 0, s*A); kn.rotation.set(0, 0, -s*(A - B)); ft.rotation.set(0, 0, -s*B);
+    });
+    J.hips.rotation.y = 0; J.spine.rotation.set(0, 0, 0);
+    // braccio destro alzato con la tomahawk, sinistro sul fianco
+    J.arms[1].rotation.set(-0.2, 0, 2.5); J.elbows[1].rotation.x = 0.5;
+    const tk = tomahawk(); tk.position.set(0, -0.12, 0); tk.rotation.set(0, Math.PI/2, Math.PI); J.hands[1].add(tk);
+    J.arms[0].rotation.set(0.15, 0, -0.75); J.elbows[0].rotation.x = 1.6;
+    J.root.scale.setScalar(2.4);
+    J.root.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(J.root); J.root.position.y = -bb.min.y;
+    MILI_T = J.root;
+  }
+  const g = new THREE.Group(), d = MILI_T.clone(true); d.rotation.y = Math.PI; g.add(d);
+  g.add(blob(3.2)); g.userData = {kind:'giant', depth:0.7, mili:true}; return g;
+}
 function obDon(){
   if(!DON_T){
     const J = toon({style:'don', top:0x1c2232, pants:0x23262f, shoe:0xf2f2f2, shoeRough:0.5, skin:TOONHEAD.don.skin});
@@ -1352,7 +1426,7 @@ function obDon(){
     DON_T = J.root;
   }
   const g = new THREE.Group(), d = DON_T.clone(true); d.rotation.y = Math.PI; g.add(d);
-  g.userData = {kind:'block', depth:0.9}; return g;
+  g.userData = {kind:'block', depth:0.9, don:true}; return g;
 }
 const LOW = [obBooks, obBarrier, obScooter], HIGH = [obPigeons, obVoto, obVoto], BLOCK = [obBus, obWorks, obDon];
 
@@ -1429,28 +1503,43 @@ let S;
 const objs = [];
 function clearObjs(){ for(const o of objs) scene.remove(o.mesh); objs.length = 0; for(const t of trams) scene.remove(t); trams.length = 0; }
 function reset(){
-  clearObjs();
+  clearObjs(); { const el = document.getElementById('mayo'); if(el){ el.innerHTML = ''; el.style.opacity = '0'; } }
   S = { run:false, paused:false, over:false, t:0, dist:0, speed:13.5, coins:0, score:0,
         lane:0, x:0, y:0, vy:0, slide:0, spawnZ:-30, theme:0, themeT:1, prevTheme:0, mile:0,
-        shield:0, magnet:0, fly:0, noSpawn:0, flyCoin:0, chaser:0.45, gl:0, glGap:2.5, gnd:0, camY:4.7, cgl:0, cglGap:1, deadT:0, shake:0, tramT:3, lastLane:0 };
+        shield:0, magnet:0, fly:0, noSpawn:0, flyCoin:0, skipRows:0, miliCd:0, donCd:0, lastFree:0, chaser:0.45, gl:0, glGap:2.5, gnd:0, camY:4.7, cgl:0, cglGap:1, deadT:0, shake:0, tramT:3, lastLane:0 };
   applyTheme(0, 1);
 }
 
+function coinLine(l, z, y=0.9){ const n2 = 5 + Math.floor(Math.random()*3); for(let k=0;k<n2;k++){ const m = coin(); m.position.set(l*LX, y, z + 4 - k*1.6); scene.add(m); objs.push({t:'coin', lane:l, mesh:m}); } }
 function spawnRow(z){
-  if(S.noSpawn > 0){ // dopo il Ciao Pollo!: niente ostacoli, solo monete a terra
-    const l = [-1,0,1][Math.floor(Math.random()*3)];
-    for(let k=0;k<6;k++){ const m = coin(); m.position.set(l*LX, 0.9, z + 4 - k*1.6); scene.add(m); objs.push({t:'coin', lane:l, mesh:m}); }
-    return;
+  if(S.noSpawn > 0 || S.skipRows > 0){ // dopo il Ciao Pollo! o subito dopo Mili: niente ostacoli, solo monete a terra
+    if(S.skipRows > 0) S.skipRows--;
+    coinLine(S.lastFree, z); return;
   }
   // corsie ancora occupate da un bus lungo
   const busy = [-1,0,1].filter(l => objs.some(o => o.bus && o.lane === l && o.mesh.position.z - o.depth/2 < z + 4));
-  const lanes = [-1,0,1].filter(l => !busy.includes(l)).sort(()=>Math.random()-.5);
-  if(!lanes.length) return;
+  // Mili, raro: occupa tutte e tre le corsie, con una fila libera prima e dopo
+  if(!busy.length && S.dist > 400 && S.miliCd <= 0 && Math.random() < 0.06){
+    for(let q=objs.length-1;q>=0;q--){ const o = objs[q]; if(o.t === 'obs' && o.mesh.position.z > z && o.mesh.position.z - (o.depth||0)/2 < z + 16){ scene.remove(o.mesh); objs.splice(q,1); } }
+    const m = obMili(); m.position.set(0, 0, z); scene.add(m);
+    objs.push({t:'obs', lane:0, mesh:m, kind:'giant', depth:m.userData.depth, all:true});
+    for(const l of [-1,0,1]) coinLine(l, z - 3, 0.6);                 // monete basse da prendere scivolando
+    S.skipRows = 1; S.miliCd = 25; return;
+  }
+  // regola di sicurezza: la corsia libera di questa fila deve essere raggiungibile da quella della fila prima
+  // (stessa corsia o una accanto, senza attraversare un bus che occupa ancora la strada)
+  const prev = S.lastFree;
+  const cands = [-1,0,1].filter(l => !busy.includes(l) && Math.abs(l - prev) <= 1 && !busy.includes(prev));
+  if(!cands.length){ coinLine(busy.includes(prev) ? [-1,0,1].find(l => !busy.includes(l)) ?? 0 : prev, z); return; }
+  const free = cands[Math.floor(Math.random()*cands.length)];
+  const lanes = [-1,0,1].filter(l => !busy.includes(l) && l !== free).sort(()=>Math.random()-.5);
   const hard = Math.min(0.72, 0.26 + S.dist/4000);
-  const n = Math.min(lanes.length - 1, Math.random() < hard ? 2 : 1);
+  const n = Math.min(lanes.length, Math.random() < hard ? 2 : 1);
   for(let i=0;i<n;i++){
     const r = Math.random();
     let f = r < .4 ? LOW[Math.floor(Math.random()*LOW.length)] : r < .68 ? HIGH[Math.floor(Math.random()*HIGH.length)] : r < .86 ? obBus : BLOCK[1 + Math.floor(Math.random()*(BLOCK.length-1))];
+    if(f === obDon && (S.donCd > 0 || Math.random() < 0.5)) f = obWorks;   // Don più raro
+    if(f === obDon) S.donCd = 14;
     const isBus = f === obBus, ramp = isBus && Math.random() < .55;
     const m = isBus ? obBus(ramp) : f(); const ud = m.userData;
     m.position.set(lanes[i]*LX, 0, z - (ud.kind==='block' ? ud.depth/2 : 0));
@@ -1459,14 +1548,12 @@ function spawnRow(z){
       for(let k=0;k<7;k++){ const c = coin(); c.position.set(lanes[i]*LX, BUS_ROOF + 0.9, z - 1 - k*1.7); scene.add(c); objs.push({t:'coin', lane:lanes[i], mesh:c}); }
     }
   }
-  const free = lanes[lanes.length - 1], r = Math.random();
+  S.lastFree = free;
+  const r = Math.random();
   if(r < .04){ const m = pwCap(); m.position.set(free*LX, 1.2, z); scene.add(m); objs.push({t:'pw', p:'shield', lane:free, mesh:m}); }
   else if(r < .08){ const m = pwWatch(); m.position.set(free*LX, 1.2, z); scene.add(m); objs.push({t:'pw', p:'magnet', lane:free, mesh:m}); }
   else if(r < .105 && S.dist > 150){ const m = pwBurger(); m.position.set(free*LX, 1.2, z); scene.add(m); objs.push({t:'pw', p:'fly', lane:free, mesh:m}); }
-  else {
-    const n2 = 5 + Math.floor(Math.random()*3);
-    for(let k=0;k<n2;k++){ const m = coin(); m.position.set(free*LX, 0.9, z + 4 - k*1.6); scene.add(m); objs.push({t:'coin', lane:free, mesh:m}); }
-  }
+  else coinLine(free, z);
 }
 // altezza del terreno sotto Massi: strada, rampa o tetto del bus
 function groundAt(){
@@ -1548,6 +1635,7 @@ function update(dt){
     if(S.shield > 0) S.shield -= dt;
     if(S.magnet > 0) S.magnet -= dt;
     if(S.noSpawn > 0) S.noSpawn -= dt;
+    S.miliCd -= dt; S.donCd -= dt;
     S.chaser = Math.max(0, S.chaser - dt*0.13);
     S.spawnZ += dz;
     while(S.spawnZ > SPAWN_Z + 0){ S.spawnZ -= Math.max(10.5, 18.5 - S.dist/350); spawnRow(SPAWN_Z + (S.spawnZ - SPAWN_Z)); }
@@ -1568,13 +1656,18 @@ function update(dt){
       o.mesh.rotation.y = Math.sin(S.t*3 + m.position.z*0.5)*0.55;
       if(S.magnet > 0 && m.position.z > -14 && m.position.z < 1){ m.position.x += (S.x - m.position.x)*Math.min(1, dt*10); m.position.y += (S.y + 1 - m.position.y)*Math.min(1, dt*10); }
     } else if(o.t === 'pw'){ if(o.p === 'magnet' || o.p === 'fly'){ m.userData.watch.rotation.y = Math.sin(S.t*2)*0.18; m.userData.watch.rotation.x = -0.1; } else m.rotation.y += dt*2.5; m.position.y = 1.3 + Math.sin(S.t*3)*0.12; }
-    else if(m.userData.sheet){ m.userData.sheet.rotation.x = Math.sin(S.t*2.2 + m.position.z*0.3)*0.12; }
+    if(m.userData.don && !m.userData.sprayed && running && m.position.z > -24){ // Don spruzza la maionese
+      m.userData.sprayed = true; mayoSplat(); SFX.slide(); flash('Spruzzo di MAYO!');
+      tmp.copy(m.position); tmp.y += 1.4; burst(tmp, 0xfff8dc, 22);
+    }
+    if(m.userData.mili && !m.userData.warned && running && m.position.z > -40){ m.userData.warned = true; flash('Mili! Scivola tra le gambe!'); }
+    if(m.userData.sheet){ m.userData.sheet.rotation.x = Math.sin(S.t*2.2 + m.position.z*0.3)*0.12; }
     else if(m.userData.birds){ for(const b of m.userData.birds){ const a = Math.sin(S.t*18 + b.userData.ph)*0.8; b.userData.w[0].rotation.z = a; b.userData.w[1].rotation.z = -a; b.position.y += Math.sin(S.t*3 + b.userData.ph)*0.003; } }
 
     if(m.position.z > 12){ scene.remove(m); objs.splice(i,1); continue; }
     if(!running || o.done) continue;
     const dzp = Math.abs(m.position.z - 0);
-    const sameLane = Math.abs(m.position.x - S.x) < 0.95;
+    const sameLane = o.all || Math.abs(m.position.x - S.x) < 0.95;
     if(o.t === 'coin'){
       if(dzp < 0.7 && sameLane && Math.abs((S.y + 1) - m.position.y) < 1.3){ o.done = true; S.coins++; SFX.coin(); burst(m.position, 0xffcf3a, 6); scene.remove(m); objs.splice(i,1); }
     } else if(o.t === 'pw'){
@@ -1588,7 +1681,7 @@ function update(dt){
         else { S.magnet = 9; flash('Smartwatch: calamita!'); }
         scene.remove(m); objs.splice(i,1); }
     } else if(dzp < o.depth/2 + 0.35 && sameLane){
-      const ok = o.bus ? S.y >= BUS_ROOF - 0.45 : (o.kind === 'low' && S.y > 0.9) || (o.kind === 'high' && (S.slide > 0 || S.y > 2.4)) || (o.kind === 'block' && S.y > 2.5);
+      const ok = o.bus ? S.y >= BUS_ROOF - 0.45 : (o.kind === 'low' && S.y > 0.9) || (o.kind === 'high' && (S.slide > 0 || S.y > 2.4)) || (o.kind === 'block' && S.y > 2.5) || (o.kind === 'giant' && S.slide > 0);
       if(!ok){
         o.done = true; S.shake = 0.35; SFX.hit();
         if(S.shield > 0){ S.shield = 0; burst(m.position, 0xffcf3a, 20); m.visible = false; flash('Salvato dalla borsa di studio!'); }
@@ -1658,6 +1751,25 @@ function update(dt){
 const $ = id => document.getElementById(id);
 const scoreEl = $('score'), coinsEl = $('coins'), pwEl = $('pw'), bannerEl = $('banner');
 let flashT;
+// schizzi di maionese sullo schermo: coprono in parte la visuale per ~3,5 s e poi svaniscono
+let mayoT1 = 0, mayoT2 = 0;
+function mayoSplat(){
+  const el = $('mayo'); el.innerHTML = ''; el.style.transition = 'none'; el.style.opacity = '0.93';
+  const W = innerWidth, H = innerHeight;
+  for(let i=0;i<11;i++){
+    const sz = Math.min(W, H)*(0.3 + Math.random()*0.25), x = Math.random()*W - sz/2, y = Math.random()*H*0.8 - sz/2;
+    let d = '';
+    const c = (cx, cy, rr) => d += `M${cx-rr},${cy}a${rr},${rr} 0 1,0 ${rr*2},0a${rr},${rr} 0 1,0 ${-rr*2},0`;
+    c(50, 45, 22 + Math.random()*8);
+    for(let k=0;k<7;k++){ const a = Math.random()*Math.PI*2, dd = 22 + Math.random()*18; c(50 + Math.cos(a)*dd, 45 + Math.sin(a)*dd, 4 + Math.random()*9); }
+    let drips = '';
+    for(let k=0;k<2;k++){ const dx = 36 + Math.random()*28, len = 18 + Math.random()*30; drips += `<rect x="${dx-3.5}" y="50" width="7" height="${len}" rx="3.5"/><circle cx="${dx}" cy="${50+len}" r="5"/>`; }
+    el.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 100 110" style="left:${x}px;top:${y}px;width:${sz}px;height:${sz*1.1}px;transform:rotate(${Math.random()*360|0}deg)"><g fill="#fff8dc" fill-opacity="0.9"><path d="${d}"/>${drips}</g><g fill="#ffffff" fill-opacity="0.7"><circle cx="42" cy="38" r="6"/></g></svg>`);
+  }
+  clearTimeout(mayoT1); clearTimeout(mayoT2);
+  mayoT1 = setTimeout(() => { el.style.transition = 'opacity 1.3s ease'; el.style.opacity = '0'; }, 2400);
+  mayoT2 = setTimeout(() => { el.innerHTML = ''; }, 3900);
+}
 function flash(txt){ bannerEl.textContent = txt; bannerEl.classList.add('on'); clearTimeout(flashT); flashT = setTimeout(()=>bannerEl.classList.remove('on'), 1800); }
 function confetti(){
   const cols = ['#ffcf3a','#ff5fa8','#6ab0ff','#4fb86a','#fff'];
@@ -1738,7 +1850,7 @@ $('bMute').addEventListener('click', () => { muted = !muted; try{ localStorage.s
 document.addEventListener('visibilitychange', () => { if(document.hidden && S.run && !S.paused){ S.paused = true; music(false); scr('sPause'); } });
 
 reset();
-if(location.hash === '#dbg') window.__dbg = {THREE, scene, camera, renderer, massi, cloch, pwWatch, pwBurger, obDon, obVoto, coin, obPigeons, obBus, objs, groundAt, S:()=>S, setS:o=>Object.assign(S,o)};
+if(location.hash === '#dbg') window.__dbg = {THREE, scene, camera, renderer, massi, cloch, pwWatch, pwBurger, obDon, obVoto, obMili, coin, obPigeons, obBus, objs, groundAt, S:()=>S, setS:o=>Object.assign(S,o)};
 $('loading').remove();
 frame();
 </script>
