@@ -1428,7 +1428,7 @@ function update(dt){
   }
 
   if(running){
-    S.score = Math.floor(S.dist + S.bonus);                 // in partita: solo distanza (le monete contano a fine partita)
+    S.score = Math.min(MAX_SCORE, Math.floor(S.dist + S.bonus)*nameMult());                 // in partita: solo distanza (le monete contano a fine partita)
     while(S.mile < MILES.length && S.dist >= MILES[S.mile][0]){
       const mm = MILES[S.mile]; flash(mm[1]); SFX.mile(); S.theme = mm[2]; if(!(S.mimelo > 0)) applyTheme(mm[2]); S.mile++;
       if(mm[2] === 4) confetti();
@@ -1482,6 +1482,8 @@ function confetti(){
 }
 const scr = id => { for(const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); };
 let NAME = '';
+const nameMult = () => NAME.toLowerCase() === 'easy' ? 50 : 1;   // col nome Easy i punti valgono x50
+const MAX_SCORE = 1000000;   // oltre questo valore submit_score (Supabase) scarta il punteggio
 try{ NAME = localStorage.getItem('massi_name') || ''; }catch(e){}
 $('name').value = NAME;
 
@@ -1521,7 +1523,7 @@ async function gameOver(){
   const occupato = d => objs.some(o => o.t === 'obs' && o.mesh.visible && Math.abs(o.mesh.position.x - (S.overX + d*1.05)) < 1.35 && Math.abs(o.mesh.position.z - S.overZ - 0.15) < o.depth/2 + 0.45);
   const da = cloch.root.position.x > S.x ? 1 : -1; S.lato = [da, -da].find(d => !occupato(d)) || 0;
   const flashEl = $('flash'); flashEl.style.opacity = .7; setTimeout(()=>flashEl.style.opacity = 0, 120);
-  const base = Math.floor(S.dist + (S.bonus || 0)), bonus = S.coins*2, sc = base + bonus;
+  const base = Math.floor(S.dist + (S.bonus || 0)), bonus = S.coins*2, sc = Math.min(MAX_SCORE, (base + bonus)*nameMult());
   $('finalScore').textContent = sc;
   $('finalTitle').textContent = 'Titolo: ' + titleFor(sc);
   $('overMsg').textContent = 'Sei stato catturato!';
