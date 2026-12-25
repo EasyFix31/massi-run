@@ -595,10 +595,9 @@ const massi = P.massi; scene.add(massi.root);
   watch.add(mesh(G.cyl, bandMat, 0.17, 0.07, 0.17));
   const wc = new THREE.Mesh(G.watchCase, watchCaseMat); wc.scale.setScalar(0.17); wc.position.z = 0.1; watch.add(wc);
   const ws = new THREE.Mesh(G.watchScreen, watchScreenMat); ws.scale.setScalar(0.17); ws.position.z = 0.1 + 0.17*0.17; watch.add(ws);
-  // svapo in mano e chitarra sulla schiena nella Dimensione dei Mimelo: i modelli arrivano con Easy e Alespo
-  massi.mVape = new THREE.Group(); massi.mVape.position.set(0.068, -0.128, -0.051); massi.mVape.rotation.x = -Math.PI/2; o.handL.add(massi.mVape);
+  // chitarra sulla schiena nella Dimensione dei Mimelo: il modello arriva con Alespo
   massi.mGuitar = new THREE.Group(); massi.mGuitar.position.set(0, 0.12, 0.2); massi.mGuitar.rotation.y = Math.PI; o.spine.add(massi.mGuitar);
-  massi.mVape.visible = massi.mGuitar.visible = false;
+  massi.mGuitar.visible = false;
   massi.ombra = blob(0.55); massi.root.add(massi.ombra);
 }
 const cloch = P.jacky;
@@ -814,19 +813,7 @@ function obDon(){
     if(spinta > 0) D.aggiungi('spine', ASSE_X, -0.42*Math.sin(Math.PI*Math.min(1, (1 - spinta)*1.6)));   // colpo in avanti mentre spruzza
   }}; return g;
 }
-/* ================= Dimensione dei Mimelo: Easy, Alespo, portale, svapo, chitarre ================= */
-function vapePen(){ // svapo bianco con la K nera, pod scuro trasparente e bocchino nero
-  const g = new THREE.Group();
-  const kTex = canvasTex(256, 64, (x,w,h) => { x.fillStyle = '#f6f6f4'; x.fillRect(0,0,w,h); x.fillStyle = '#111'; x.font = '50px "Lilita One", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('K', w*0.25, h/2 + 2); x.fillText('K', w*0.75, h/2 + 2); });
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 24), new THREE.MeshStandardMaterial({map:kTex, roughness:0.35})); body.position.y = 0.25; g.add(body);
-  g.add(mesh(G.sph, sm(0xe8e8e6, 0.4), 0.06, 0.025, 0.06, 0, 0, 0));
-  g.add(mesh(G.cyl, sm(0x9a9aa0, 0.3), 0.125, 0.02, 0.125, 0, 0.5, 0));
-  const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.16, 20), new THREE.MeshStandardMaterial({color:0x2a2a34, roughness:0.15, transparent:true, opacity:0.8})); pod.position.y = 0.59; g.add(pod);
-  g.add(mesh(G.cyl, sm(0x111114, 0.4), 0.07, 0.07, 0.05, 0, 0.7, 0));
-  g.add(mesh(G.sph, sm(0x111114, 0.4), 0.035, 0.03, 0.025, 0, 0.74, 0));
-  g.userData.tip = new THREE.Vector3(0, 0.78, 0);
-  return g;
-}
+/* ================= Dimensione dei Mimelo: Easy, Alespo, portale, chitarre ================= */
 let SB_TEX = null;
 function guitar(){ // chitarra elettrica sunburst con battipenna bianco e tastiera scura
   const g = new THREE.Group(), DEP = 0.09;
@@ -870,25 +857,23 @@ function obPortal(){
   const g = PORTAL_T.clone(true);
   const amico = (n, oggetto, x, ry) => {
     const A = P[n]; if(!A.gruppo){ A.gruppo = new THREE.Group(); A.gruppo.add(A.root); A.root.scale.setScalar(1.35); A.gruppo.add(blob(0.75));
-      const it = A.ossa[oggetto]; A.oggetto = {it, casa:it.parent, p:it.position.clone(), q:it.quaternion.clone(), s:it.scale.clone()}; }
-    const {it, casa, p, q, s} = A.oggetto; casa.add(it); it.position.copy(p); it.quaternion.copy(q); it.scale.copy(s); it.visible = true;   // dopo la scena l'oggetto torna in mano
+      const it = A.ossa[oggetto]; if(it) A.oggetto = {it, casa:it.parent, p:it.position.clone(), q:it.quaternion.clone(), s:it.scale.clone()}; }
+    if(A.oggetto){ const {it, casa, p, q, s} = A.oggetto; casa.add(it); it.position.copy(p); it.quaternion.copy(q); it.scale.copy(s); it.visible = true; }   // dopo la scena l'oggetto torna in mano
     A.gruppo.position.set(x, 0.2, 0.9); A.gruppo.rotation.y = ry; g.add(A.gruppo); return A.gruppo;
   };
-  const e = amico('easy', 'svapo', -3.0, Math.PI - 0.15), a = amico('alespo', 'chitarra', 3.0, Math.PI + 0.15);
-  g.userData = {portal:true, ring:g.children[1], glow:g.children[2], easy:e, alespo:a, puffT:0, noteT:0, anima:dt => { P.easy.aggiorna(dt, 'idle'); P.alespo.aggiorna(dt, 'idle'); }};
+  const e = amico('easy', null, -3.0, Math.PI - 0.15), a = amico('alespo', 'chitarra', 3.0, Math.PI + 0.15);
+  g.userData = {portal:true, ring:g.children[1], glow:g.children[2], easy:e, alespo:a, noteT:0, anima:dt => { P.easy.aggiorna(dt, 'idle'); P.alespo.aggiorna(dt, 'idle'); }};
   return g;
 }
-// sbuffi di vapore e note musicali (sprite riutilizzati)
-const puffTex = canvasTex(128, 128, (x,w,h) => { const gr = x.createRadialGradient(w/2, h/2, 4, w/2, h/2, w/2); gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0,0,w,h); });
+// note musicali (sprite riutilizzati)
 const noteTex = ['♪','♫','♬','♩'].map(ch => canvasTex(128, 128, (x,w,h) => { x.font = '900 100px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.strokeStyle = 'rgba(30,0,40,0.9)'; x.strokeText(ch, w/2, h/2 + 6); x.fillStyle = '#ffffff'; x.fillText(ch, w/2, h/2 + 6); }));
 const fxSprites = [];
-function emitFx(kind, pos, o = {}){
-  let sp = fxSprites.find(s => !s.visible && s.userData.kind === kind);
-  if(!sp){ if(fxSprites.length > 260) return; sp = new THREE.Sprite(new THREE.SpriteMaterial({map: kind === 'puff' ? puffTex : noteTex[0], transparent:true, depthWrite:false})); sp.userData.kind = kind; scene.add(sp); fxSprites.push(sp); }
+function emitNote(pos, o = {}){
+  let sp = fxSprites.find(s => !s.visible);
+  if(!sp){ if(fxSprites.length > 260) return; sp = new THREE.Sprite(new THREE.SpriteMaterial({map:noteTex[0], transparent:true, depthWrite:false})); scene.add(sp); fxSprites.push(sp); }
   const u = sp.userData; sp.visible = true; sp.position.copy(pos);
-  u.life = u.max = o.life || (kind === 'puff' ? 2.4 : 4); u.v = o.v ? o.v.clone() : new THREE.Vector3(0, 1.2, 0); u.s0 = o.s || 1; u.grow = o.grow ?? (kind === 'puff' ? 2.8 : 0.2); u.scroll = o.scroll ?? true; u.a = o.a ?? (kind === 'puff' ? 0.4 : 1); u.ph = Math.random()*6;
-  if(kind === 'note'){ sp.material.map = noteTex[Math.floor(Math.random()*noteTex.length)]; sp.material.color.setHSL(Math.random(), 1, 0.62); }
-  else sp.material.color.setHSL(o.hue ?? (0.75 + Math.random()*0.35) % 1, 0.7, 0.88);
+  u.life = u.max = o.life || 4; u.v = o.v ? o.v.clone() : new THREE.Vector3(0, 1.2, 0); u.s0 = o.s || 1; u.scroll = o.scroll ?? true; u.ph = Math.random()*6;
+  sp.material.map = noteTex[Math.floor(Math.random()*noteTex.length)]; sp.material.color.setHSL(Math.random(), 1, 0.62);
   sp.material.opacity = 0; sp.scale.setScalar(u.s0);
 }
 function updateFx(dt, dz){
@@ -897,18 +882,13 @@ function updateFx(dt, dz){
     const u = sp.userData; u.life -= dt; if(u.life <= 0){ sp.visible = false; continue; }
     const k = 1 - u.life/u.max;
     sp.position.addScaledVector(u.v, dt); if(u.scroll) sp.position.z += dz;
-    if(sp.userData.kind === 'note') sp.position.x += Math.sin(S.t*2.5 + u.ph)*dt*u.s0*0.6;
-    sp.scale.setScalar(u.s0*(1 + u.grow*k));
-    sp.material.opacity = u.a*Math.min(1, k*6)*(1 - k);
+    sp.position.x += Math.sin(S.t*2.5 + u.ph)*dt*u.s0*0.6;
+    sp.scale.setScalar(u.s0*(1 + 0.2*k));
+    sp.material.opacity = Math.min(1, k*6)*(1 - k);
   }
 }
-// mondo dei Mimelo: svapo giganti sui marciapiedi, chitarre giganti nel cielo
+// mondo dei Mimelo: chitarre giganti nel cielo
 const mimWorld = new THREE.Group(); mimWorld.visible = false; scene.add(mimWorld);
-const mimVapes = [];
-for(let i=0;i<10;i++){
-  const v = vapePen(), s = i%2 ? 1 : -1; v.scale.setScalar(5.5); v.rotation.set(0, Math.random()*6, s*0.1);
-  v.position.set(s*(roadW/2 + 0.9), 0.2, -10 - i*15); mimWorld.add(v); mimVapes.push(v); v.userData.t = Math.random();
-}
 const bigGuitars = [];
 { const g1 = guitar(); g1.scale.setScalar(26); g1.position.set(-14, 22, -200); g1.rotation.set(0, 0.25, 0.55); mimWorld.add(g1); bigGuitars.push(g1);
   const g2 = guitar(); g2.scale.setScalar(18); g2.position.set(18, 30, -230); g2.rotation.set(0, -0.3, -0.5); mimWorld.add(g2); bigGuitars.push(g2);
@@ -917,39 +897,28 @@ const coinMult = () => S.shield > 0 ? 3 : 1;
 function warpFx(){ const el = document.getElementById('warp'); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
 function enterMimelo(){
   S.mimelo = 30; S.inv = Math.max(S.inv, 1.2); S.purgeZ = -999; S.noSpawn = Math.max(S.noSpawn, 3);   // 3 s per godersi lo scenario, poi ostacoli S.skipRows = 1; S.lastFree = S.lane;
-  warpFx(); applyTheme(5); MIM_ON = true; setTorino(false); mimWorld.visible = true; massi.mVape.visible = massi.mGuitar.visible = true; SFX.pw(); flash('DIMENSIONE DEI MIMELO! Punti x5');
+  warpFx(); applyTheme(5); MIM_ON = true; setTorino(false); mimWorld.visible = true; massi.mGuitar.visible = true; SFX.pw(); flash('DIMENSIONE DEI MIMELO! Punti x5');
 }
 function exitMimelo(hit){
   S.mimelo = 0; S.inv = Math.max(S.inv, hit ? 2.2 : 1.2); S.purgeZ = -45; S.skipRows = 1; S.lastFree = S.lane;
-  warpFx(); applyTheme(S.theme); MIM_ON = false; setTorino(true); mimWorld.visible = false; massi.mVape.visible = massi.mGuitar.visible = false; flash(hit ? 'Rispedito a Torino!' : 'Ritorno a Torino!');
+  warpFx(); applyTheme(S.theme); MIM_ON = false; setTorino(true); mimWorld.visible = false; massi.mGuitar.visible = false; flash(hit ? 'Rispedito a Torino!' : 'Ritorno a Torino!');
 }
 function updateMimelo(dt, dz){
   if(PORTAL_MAT) PORTAL_MAT.uniforms.t.value = S.t;
   if(!mimWorld.visible) return;
   updateMimWorld(dt, dz);
-  for(const v of mimVapes){
-    v.position.z += dz; if(v.position.z > 20) v.position.z -= 150;
-    v.userData.t -= dt;
-    if(v.userData.t <= 0 && v.position.z > -120){
-      v.userData.t = 0.35 + Math.random()*0.4;
-      tmp.set(0, 0.8, 0); v.localToWorld(tmp);
-      emitFx('puff', tmp, {v:new THREE.Vector3(Math.sign(v.position.x)*(0.6 + Math.random()*0.8), 1.6 + Math.random(), 0), s:1.8, grow:3.4, life:2.8, a:0.5});
-    }
-  }
   for(const [i, gg] of bigGuitars.entries()){
     gg.rotation.z += Math.sin(S.t*1.2 + i)*dt*0.05;
     if(Math.random() < dt*(i ? 5 : 8)){ tmp.set((Math.random() - 0.5)*0.5, -0.1 + Math.random()*0.3, 0.2); gg.localToWorld(tmp);
-      emitFx('note', tmp, {v:new THREE.Vector3((Math.random() - 0.5)*10, 6 + Math.random()*6, 4 + Math.random()*4), s:(i ? 7 : 9)*(0.8 + Math.random()*0.5), life:4.5, scroll:false}); }
+      emitNote(tmp, {v:new THREE.Vector3((Math.random() - 0.5)*10, 6 + Math.random()*6, 4 + Math.random()*4), s:(i ? 7 : 9)*(0.8 + Math.random()*0.5), life:4.5, scroll:false}); }
   }
-  if(Math.random() < dt*1.5){ tmp.set((Math.random() - 0.5)*120, 20 + Math.random()*25, -170 - Math.random()*40); emitFx('puff', tmp, {v:new THREE.Vector3((Math.random() - 0.5)*3, 1.5, 0), s:18 + Math.random()*14, grow:1.2, life:7, a:0.22, scroll:false}); }
 }
 function updatePortal(m, dt){
   const u = m.userData; u.ring.rotation.z += dt*1.5; u.glow.material.opacity = 0.28 + Math.sin(S.t*5)*0.1;
   u.ring.material.color.setHSL((S.t*0.25) % 1, 1, 0.6);
   if(m.position.z < -110) return;
-  // Easy fa uno sbuffo, Alespo suona
-  u.puffT -= dt; if(u.puffT <= 0){ u.puffT = 1.4 + Math.random(); tmp.set(0.03, 2.62, -0.68); u.easy.localToWorld(tmp); for(let k=0;k<4;k++) emitFx('puff', tmp, {v:new THREE.Vector3(0.6 + Math.random()*0.6, 0.8 + Math.random()*0.6, (Math.random() - 0.5)*0.6), s:0.5, grow:3, life:2.2, a:0.5}); }
-  u.noteT -= dt; if(u.noteT <= 0){ u.noteT = 0.3; tmp.set(0, 1.7, -0.55); u.alespo.localToWorld(tmp); emitFx('note', tmp, {v:new THREE.Vector3((Math.random() - 0.5)*1.5, 1.8 + Math.random(), 0), s:0.55, life:2.2}); }
+  // Alespo suona
+  u.noteT -= dt; if(u.noteT <= 0){ u.noteT = 0.3; tmp.set(0, 1.7, -0.55); u.alespo.localToWorld(tmp); emitNote(tmp, {v:new THREE.Vector3((Math.random() - 0.5)*1.5, 1.8 + Math.random(), 0), s:0.55, life:2.2}); }
 }
 /* ===== Dimensione dei Mimelo: mondo occulto psichedelico al posto di Torino ===== */
 var MIM_ON = false;
@@ -1017,8 +986,6 @@ const floaters = [];
 const orbMat = new THREE.MeshBasicMaterial({color:0xffffff, fog:false, transparent:true, opacity:0.85});
 const orbs = [];
 for(let k=0;k<18;k++){ const s = k%2 ? 1 : -1, o = mesh(G.sph, orbMat.clone(), 0.28, 0.28, 0.28, s*(roadW/2 + 1.2 + Math.random()*3), 1.5 + Math.random()*3, -k*9); o.material.color.setHSL(Math.random(), 1, 0.65); mimWorld.add(o); orbs.push(o); o.userData.ph = Math.random()*6; }
-// gli svapo giganti stanno sul bordo della strada
-mimVapes.forEach((v, i) => { v.position.x = (i%2 ? 1 : -1)*(roadW/2 + 1.8); v.position.y = 0; });
 
 function updateMimWorld(dt, dz){
   MIM_U.t.value = S.t; MIM_U.off.value += dz;
@@ -1028,11 +995,11 @@ function updateMimWorld(dt, dz){
   for(const o of orbs){ o.position.z += dz; if(o.position.z > 15) o.position.z -= 162; o.position.y += Math.sin(S.t*2 + o.userData.ph)*dt*0.8; o.material.opacity = 0.6 + 0.35*Math.sin(S.t*4 + o.userData.ph); }
 }
 
-/* ===== Scena d'ingresso nel portale: Easy passa lo svapo, Alespo la chitarra ===== */
+/* ===== Scena d'ingresso nel portale: Easy dà il benvenuto, Alespo passa la chitarra ===== */
 let cutPortal = null, cutFly = null;
 const sstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a)/(b - a))); return t*t*(3 - 2*t); };
 function startCut(m){
-  cutPortal = m; S.cut = 3.5; S.cutT = 0; S.cutStep = 0; S.lane = 0; S.slide = 0; S.vy = 0;
+  cutPortal = m; S.cut = 2.65; S.cutT = 0; S.cutStep = 0; S.lane = 0; S.slide = 0; S.vy = 0;
   m.position.z = -0.9; m.children[3].visible = false;   // via la scritta: copre i fumetti della scena
   for(let q=objs.length-1;q>=0;q--){ const o = objs[q]; if(o.t !== 'portal' && o.mesh.position.z > -45 && o.mesh.position.z < 8){ scene.remove(o.mesh); objs.splice(q,1); } }
   SFX.pw(); flash('Benvenuto dai Mimelo!');
@@ -1043,13 +1010,12 @@ function flyItem(item, endObj, t0, t1){
 }
 function updateCut(dt){
   S.cut -= dt; S.cutT += dt; const T = S.cutT, u = cutPortal.userData;
-  const inX = sstep(0, 0.6, T)*(1 - sstep(2.6, 3.2, T));
+  const inX = sstep(0, 0.6, T)*(1 - sstep(1.75, 2.35, T));
   u.easy.position.x = -(3.0 - 1.55*inX); u.alespo.position.x = 3.0 - 1.55*inX;
-  u.easy.position.y = u.alespo.position.y = 0.2 + Math.abs(Math.sin(T*9))*0.06*(T < 0.6 || T > 2.6 ? 1 : 0);
-  if(S.cutStep === 0 && T > 0.7){ S.cutStep = 1; const v = P.easy.oggetto.it; if(v) flyItem(v, massi.mVape, 0.7, 1.35); flash('Easy ti passa lo svapo!'); }
-  if(S.cutStep === 1 && T > 1.55){ S.cutStep = 2; const g = P.alespo.oggetto.it; if(g) flyItem(g, massi.mGuitar, 1.55, 2.25); flash('Alespo ti passa la chitarra!'); }
-  if(S.cutStep === 2 && T > 2.5){ S.cutStep = 3; warpFx(); }
-  if(S.cutStep === 3 && T > 2.75){ S.cutStep = 4; scene.remove(cutPortal); const i = objs.findIndex(o => o.mesh === cutPortal); if(i >= 0) objs.splice(i, 1); enterMimelo(); }
+  u.easy.position.y = u.alespo.position.y = 0.2 + Math.abs(Math.sin(T*9))*0.06*(T < 0.6 || T > 1.75 ? 1 : 0);
+  if(S.cutStep === 0 && T > 0.7){ S.cutStep = 1; const g = P.alespo.oggetto.it; if(g) flyItem(g, massi.mGuitar, 0.7, 1.4); flash('Alespo ti passa la chitarra!'); }
+  if(S.cutStep === 1 && T > 1.65){ S.cutStep = 2; warpFx(); }
+  if(S.cutStep === 2 && T > 1.9){ S.cutStep = 3; scene.remove(cutPortal); const i = objs.findIndex(o => o.mesh === cutPortal); if(i >= 0) objs.splice(i, 1); enterMimelo(); }
   if(cutFly){
     const f = cutFly, k = sstep(f.t0, f.t1, T), to = f.endObj.getWorldPosition(new THREE.Vector3());
     f.item.position.lerpVectors(f.from, to, k); f.item.position.y += Math.sin(k*Math.PI)*1.2;
@@ -1062,7 +1028,7 @@ function updateCut(dt){
 // i personaggi secondari arrivano in sottofondo a gioco già pronto; finché non ci sono, non compaiono
 async function caricaAltri(){
   await carica(['don', 'mili', 'easy', 'alespo']);
-  massi.mVape.add(...P.easy.ossa.svapo.clone(true).children); massi.mGuitar.add(...P.alespo.ossa.chitarra.clone(true).children);
+  massi.mGuitar.add(...P.alespo.ossa.chitarra.clone(true).children);
   // li prepara per la scheda video uno per fotogramma, nascosti sotto la strada, così non c'è lo scatto alla prima comparsa
   for(const n of ['don', 'mili', 'easy', 'alespo']){
     const A = P[n]; if(A.root.parent) continue;
@@ -1152,7 +1118,7 @@ function reset(){
         lane:0, x:0, y:0, vy:0, slide:0, spawnZ:-30, theme:0, themeT:1, prevTheme:0, mile:0,
         shield:0, magnet:0, fly:0, noSpawn:0, flyCoin:0, skipRows:0, miliCd:0, donCd:0, lastFree:0, landT:0, inv:0, mimelo:0, mimeloCd:0, purgeZ:0, bonus:0, cut:0, cutT:0, cutReq:null, lookY:1.4, lookZ:-6, chaser:0.45, gl:0, glGap:2.5, gnd:0, camY:4.7, cgl:0, cglGap:1, deadT:0, shake:0, tramT:3, lastLane:0 };
   applyTheme(0, 1);
-  if(typeof mimWorld !== 'undefined'){ mimWorld.visible = false; fxSprites.forEach(f => f.visible = false); MIM_ON = false; setTorino(true); if(massi.mVape){ massi.mVape.visible = massi.mGuitar.visible = false; } }
+  if(typeof mimWorld !== 'undefined'){ mimWorld.visible = false; fxSprites.forEach(f => f.visible = false); MIM_ON = false; setTorino(true); if(massi.mGuitar){ massi.mGuitar.visible = false; } }
 }
 
 function coinLine(l, z, y=0.9){ const n2 = 5 + Math.floor(Math.random()*3); for(let k=0;k<n2;k++){ const m = coin(); m.position.set(l*LX, y, z + 4 - k*1.6); scene.add(m); objs.push({t:'coin', lane:l, mesh:m}); } }
@@ -1564,7 +1530,7 @@ $('bMute').addEventListener('click', () => { muted = !muted; try{ localStorage.s
 document.addEventListener('visibilitychange', () => { if(document.hidden && S.run && !S.paused){ S.paused = true; music(false); scr('sPause'); } });
 
 reset();
-if(location.hash === '#dbg') window.__dbg = {THREE, scene, camera, renderer, massi, cloch, startCut, pwCap, obPortal, enterMimelo, exitMimelo, P, pronto:() => P.tutti, guitar, vapePen, mimWorld, pwWatch, pwBurger, obDon, obVoto, obMili, coin, obPigeons, obBus, objs, groundAt, S:()=>S, setS:o=>Object.assign(S,o)};
+if(location.hash === '#dbg') window.__dbg = {THREE, scene, camera, renderer, massi, cloch, startCut, pwCap, obPortal, enterMimelo, exitMimelo, P, pronto:() => P.tutti, guitar, mimWorld, pwWatch, pwBurger, obDon, obVoto, obMili, coin, obPigeons, obBus, objs, groundAt, S:()=>S, setS:o=>Object.assign(S,o)};
 $('loading').remove(); caricaAltri().catch(e => console.error('Personaggi secondari non caricati', e));
 frame();
 </script>
